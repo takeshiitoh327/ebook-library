@@ -215,3 +215,5 @@ a { color: var(--accent); }
   .site-nav .theme-toggle { margin-left: auto; }
   .site-nav .install-btn { padding: 4px 10px; font-size: .85rem; }
 }
+[data-reader-font="oldsong"] .prose { font-family: "KingHwa_OldSong", "Noto Serif TC", "Songti TC", "PMingLiU", serif; font-feature-settings: "ss05"; } /* ss05：標點置中（台灣排版習慣） */
+.font-note { display: block; margin-top: 6px; opacity: .7; font-size: .8rem; }

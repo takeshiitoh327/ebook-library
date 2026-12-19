@@ -1,0 +1,6 @@
+/* 京華老宋體：原始字型檔，僅在使用時下載（約 35 MB） */
+@font-face {
+  font-family: "KingHwa_OldSong";
+  src: url("../fonts/KingHwaOldSong-2.002.ttf") format("truetype");
+  font-display: swap;
+}

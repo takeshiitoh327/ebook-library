@@ -5,6 +5,11 @@
   const params = new URLSearchParams(location.search);
   const id = params.get('id');
 
+  const FONT_STACKS = {
+    sans: '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif',
+    serif: '"Noto Serif TC", "Songti TC", "PMingLiU", serif',
+    oldsong: '"KingHwa_OldSong", "Noto Serif TC", "Songti TC", "PMingLiU", serif',
+  };
   const settings = {
     fontSize: 18, theme: 'light', lineHeight: 1.8, fontFamily: 'sans',
     ...Store.get('readerSettings', {}),
@@ -86,6 +91,22 @@
     document.querySelectorAll('[data-theme]').forEach(b =>
       b.classList.toggle('active', b.dataset.theme === settings.theme));
     engine.applySettings();
+    if (settings.fontFamily === 'oldsong') loadOldSong();
+    else $('fontNote').textContent = '';
+  }
+
+  // 京華老宋體檔案較大（約 35 MB），第一次選用時顯示下載狀態
+  let oldSongReady = false;
+  function loadOldSong() {
+    const note = $('fontNote');
+    if (oldSongReady) { note.textContent = '京華老宋體 © 特里王'; return; }
+    note.textContent = '字型下載中（約 35 MB，只需下載一次）…';
+    document.fonts.load('1em "KingHwa_OldSong"', '永').then(faces => {
+      oldSongReady = faces.length > 0;
+      if (settings.fontFamily !== 'oldsong') return;
+      note.textContent = oldSongReady ? '京華老宋體 © 特里王' : '字型下載失敗，請檢查網路後再選一次';
+      if (oldSongReady) engine.applySettings(); // 讓 EPUB 重新套用
+    }).catch(() => { note.textContent = '字型下載失敗，請檢查網路後再選一次'; });
   }
   $('settingsPanel').addEventListener('click', e => {
     const t = e.target;
@@ -435,10 +456,12 @@
       rendition.themes.select(settings.theme);
       rendition.themes.fontSize(settings.fontSize + 'px');
       rendition.themes.override('line-height', String(settings.lineHeight));
-      rendition.themes.override('font-family', settings.fontFamily === 'serif'
-        ? '"Noto Serif TC", "Songti TC", "PMingLiU", serif'
-        : '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif');
+      rendition.themes.override('font-family', FONT_STACKS[settings.fontFamily] || FONT_STACKS.sans);
+      rendition.themes.override('font-feature-settings', settings.fontFamily === 'oldsong' ? '"ss05"' : 'normal');
     };
+    // EPUB 內容在 iframe 中，需要另外載入字型定義
+    const fontsCss = new URL('css/fonts.css', location.href).href;
+    rendition.hooks.content.register(contents => contents.addStylesheet(fontsCss));
     engine.prev = () => rendition.prev();
     engine.next = () => rendition.next();
     rendition.on('keyup', e => {
