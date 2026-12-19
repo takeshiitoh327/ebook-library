@@ -1,12 +1,12 @@
 // Service Worker：讓書庫可安裝成 App，並快取頁面與讀過的書
 // 修改網站檔案後，把版本號加一，讓使用者取得新版
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `ebl-shell-${VERSION}`;
-const BOOKS = 'ebl-books'; // 讀過的書檔與封面，跨版本保留
+const BOOKS = 'ebl-books'; // 讀過的書檔、封面、函式庫與字型，跨版本保留
 
 const SHELL_FILES = [
   './', 'index.html', 'hsingyun.html', 'reader.html', 'manifest.webmanifest',
-  'css/style.css', 'js/common.js', 'js/app.js', 'js/reader.js', 'js/hy-api.js', 'js/hsingyun.js',
+  'css/style.css', 'css/fonts.css', 'js/common.js', 'js/app.js', 'js/reader.js', 'js/hy-api.js', 'js/hsingyun.js',
   'icons/icon-192.png', 'icons/favicon-32.png',
 ];
 
@@ -33,7 +33,7 @@ self.addEventListener('fetch', e => {
 
   if (path === 'books.json') {
     e.respondWith(networkFirst(req, SHELL));
-  } else if (/^(books|covers|vendor)\//.test(path)) {
+  } else if (/^(books|covers|vendor|fonts)\//.test(path)) {
     e.respondWith(cacheFirst(req, BOOKS));
   } else {
     e.respondWith(staleWhileRevalidate(req, SHELL));
