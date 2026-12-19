@@ -1,0 +1,166 @@
+:root {
+  --bg: #f7f7f5;
+  --surface: #fff;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --accent: #2563eb;
+  --accent-text: #fff;
+  --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.05);
+  --radius: 10px;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121316; --surface: #1c1d21; --text: #e6e6e6; --muted: #9ca3af;
+    --border: #2d2f36; --accent: #60a5fa; --accent-text: #0b1220; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121316; --surface: #1c1d21; --text: #e6e6e6; --muted: #9ca3af;
+  --border: #2d2f36; --accent: #60a5fa; --accent-text: #0b1220; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.6; }
+a { color: var(--accent); }
+.container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+/* ---------- 頁首 ---------- */
+.site-header { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+.header-inner { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+.brand { font-size: 1.25rem; font-weight: 700; color: var(--text); text-decoration: none; }
+.theme-toggle { background: none; border: 1px solid var(--border); border-radius: 8px; font-size: 1.1rem; padding: 4px 10px; cursor: pointer; color: var(--text); }
+
+/* ---------- 工具列 ---------- */
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 12px; }
+.toolbar input, .toolbar select, .panel select {
+  font: inherit; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text);
+}
+.toolbar input { flex: 1 1 260px; }
+.toolbar select { flex: 1 1 100px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.tabs button { font: inherit; background: none; border: none; padding: 10px 14px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.result-count { color: var(--muted); font-size: .9rem; margin: 8px 0 16px; }
+
+/* ---------- 書格 ---------- */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 28px 20px; }
+.card { cursor: pointer; outline: none; }
+.card h3 { font-size: .95rem; margin: 8px 0 2px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card p { font-size: .85rem; color: var(--muted); margin: 0; }
+.cover { position: relative; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; box-shadow: var(--shadow); transition: transform .15s; background: var(--border); }
+.card:hover .cover, .card:focus-visible .cover { transform: translateY(-4px); }
+.card:focus-visible .cover { outline: 3px solid var(--accent); }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.badge { position: absolute; right: 6px; bottom: 6px; font-size: .65rem; font-weight: 700; background: rgba(0,0,0,.6); color: #fff; padding: 2px 6px; border-radius: 4px; }
+.fav { position: absolute; right: 6px; top: 4px; color: #fbbf24; font-size: 1.2rem; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.bar { height: 3px; background: var(--border); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+
+.gen-cover {
+  width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: space-between;
+  padding: 16px 12px 34px; color: #fff;
+  background: linear-gradient(160deg, hsl(var(--h) 55% 45%), hsl(calc(var(--h) + 40) 60% 25%));
+}
+.gen-title { font-size: 1.15rem; font-weight: 700; line-height: 1.3; word-break: break-word; }
+.gen-author { font-size: .8rem; opacity: .85; }
+
+.empty, .error { text-align: center; color: var(--muted); padding: 40px 0; }
+
+/* ---------- 書籍詳情 ---------- */
+.detail { border: none; border-radius: var(--radius); padding: 0; max-width: 720px; width: calc(100% - 32px); background: var(--surface); color: var(--text); box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+.detail::backdrop { background: rgba(0,0,0,.45); }
+.detail .close { position: absolute; right: 12px; top: 10px; background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--muted); }
+.detail-body { display: flex; gap: 24px; padding: 28px; }
+.detail-cover { flex: 0 0 180px; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; box-shadow: var(--shadow); }
+.detail-cover img { width: 100%; height: 100%; object-fit: cover; }
+.detail-info h2 { margin: 0 0 4px; }
+.detail-info .author { margin: 0; font-size: 1.05rem; }
+.detail-info .meta { color: var(--muted); font-size: .9rem; margin: 4px 0 10px; }
+.detail-info .desc { white-space: pre-line; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font: inherit; font-size: .8rem; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--border); background: var(--bg); color: var(--text); cursor: pointer; }
+.progress-line { color: var(--accent); font-size: .9rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.btn { font: inherit; display: inline-block; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); text-decoration: none; cursor: pointer; }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.btn.small { padding: 4px 10px; }
+@media (max-width: 560px) {
+  .detail-body { flex-direction: column; align-items: center; text-align: center; }
+  .detail-cover { flex-basis: auto; width: 140px; }
+  .tags, .actions { justify-content: center; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 20px 12px; }
+}
+.site-footer { color: var(--muted); font-size: .85rem; text-align: center; padding: 40px 20px; }
+
+/* ---------- 閱讀器 ---------- */
+.reader-page {
+  --r-bg: #fff; --r-text: #222;
+  background: var(--r-bg); color: var(--r-text);
+}
+.reader-page[data-reader-theme="sepia"] { --r-bg: #f4ecd8; --r-text: #5b4636; }
+.reader-page[data-reader-theme="dark"] { --r-bg: #1b1b1d; --r-text: #ddd; color-scheme: dark; }
+.reader-page[data-reader-theme="dark"] .pdf-viewer canvas { filter: invert(.9) hue-rotate(180deg); }
+
+.reader-bar {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px;
+  height: 50px; padding: 0 10px; background: var(--r-bg); border-bottom: 1px solid rgba(128,128,128,.2);
+}
+.reader-bar h1 { flex: 1; font-size: 1rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reader-bar .percent { font-size: .85rem; opacity: .7; white-space: nowrap; }
+.icon-btn { font: inherit; min-width: 36px; height: 36px; border: none; background: none; color: inherit; cursor: pointer; border-radius: 6px; font-size: 1.1rem; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.icon-btn:hover { background: rgba(128,128,128,.15); }
+
+.panel {
+  position: fixed; top: 50px; left: 0; bottom: 0; width: min(320px, 85vw); z-index: 30; overflow-y: auto;
+  background: var(--r-bg); border-right: 1px solid rgba(128,128,128,.25); padding: 16px 20px;
+  box-shadow: 4px 0 20px rgba(0,0,0,.15);
+}
+.panel.right { left: auto; right: 0; border-right: none; border-left: 1px solid rgba(128,128,128,.25); }
+.panel h3 { margin-top: 0; }
+.panel ol { list-style: none; padding: 0; margin: 0; }
+.panel ol a { display: block; padding: 7px 4px; color: inherit; text-decoration: none; border-radius: 4px; font-size: .95rem; }
+.panel ol a:hover { background: rgba(128,128,128,.15); }
+.panel ol a.current { font-weight: 700; color: var(--accent); }
+.panel label { display: block; margin-bottom: 18px; font-size: .9rem; }
+.panel .row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.panel input[type=range] { width: 100%; margin-top: 6px; }
+.panel select { width: 100%; margin-top: 6px; }
+.panel .btn { background: transparent; color: inherit; }
+.swatch { width: 44px; height: 32px; border-radius: 6px; border: 2px solid rgba(128,128,128,.3); cursor: pointer; font: inherit; }
+.swatch.light { background: #fff; color: #222; }
+.swatch.sepia { background: #f4ecd8; color: #5b4636; }
+.swatch.dark { background: #1b1b1d; color: #ddd; }
+.swatch.active { border-color: var(--accent); }
+.muted { opacity: .6; }
+
+.viewer { min-height: calc(100vh - 50px); }
+.text-viewer { padding: 24px 20px 100px; }
+.prose {
+  max-width: 42em; margin: 0 auto;
+  font-size: var(--reader-font-size, 18px); line-height: var(--reader-line-height, 1.8);
+  text-align: justify; word-break: break-word;
+}
+[data-reader-font="serif"] .prose { font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif; }
+.prose h2 { font-size: 1.5em; line-height: 1.4; margin: .5em 0 1.2em; text-align: left; }
+.prose h3, .prose h4 { line-height: 1.4; text-align: left; }
+.prose p { margin: 0 0 1em; }
+.prose img { max-width: 100%; }
+.prose blockquote { margin: 1em 0; padding: .2em 1em; border-left: 4px solid rgba(128,128,128,.4); opacity: .85; }
+.prose pre { overflow-x: auto; background: rgba(128,128,128,.12); padding: 12px; border-radius: 6px; font-size: .85em; line-height: 1.5; }
+.prose code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; }
+.chapter-pos { text-align: center; opacity: .5; font-size: .85rem; }
+
+.epub-viewer { height: calc(100vh - 50px - 64px); min-height: 0; padding: 10px 0; }
+.pdf-viewer { display: flex; justify-content: center; padding: 8px 8px 90px; overflow-x: auto; }
+.pdf-viewer canvas { box-shadow: 0 2px 10px rgba(0,0,0,.2); background: #fff; }
+
+.reader-nav {
+  position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-between;
+  padding: 12px 16px; background: var(--r-bg); border-top: 1px solid rgba(128,128,128,.2); z-index: 15;
+}
+.reader-nav .btn { background: transparent; color: inherit; border-color: rgba(128,128,128,.35); }

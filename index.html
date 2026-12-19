@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>線上電子書書庫</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./">📚 線上電子書書庫</a>
+      <button class="theme-toggle" id="themeToggle" title="切換深色／淺色">🌓</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="toolbar">
+      <input id="search" type="search" placeholder="搜尋書名、作者、標籤…" autocomplete="off">
+      <select id="category"><option value="">全部分類</option></select>
+      <select id="format">
+        <option value="">全部格式</option>
+        <option value="epub">EPUB</option>
+        <option value="pdf">PDF</option>
+        <option value="md">Markdown</option>
+        <option value="txt">TXT</option>
+      </select>
+      <select id="sort">
+        <option value="added">最新加入</option>
+        <option value="title">書名</option>
+        <option value="author">作者</option>
+        <option value="recent">最近閱讀</option>
+      </select>
+    </section>
+
+    <nav class="tabs" id="tabs">
+      <button data-tab="all" class="active">全部書籍</button>
+      <button data-tab="reading">閱讀中</button>
+      <button data-tab="favorites">我的收藏</button>
+    </nav>
+
+    <p class="result-count" id="resultCount"></p>
+    <section class="grid" id="grid"></section>
+    <p class="empty" id="empty" hidden>找不到符合條件的書籍。</p>
+  </main>
+
+  <dialog id="detail" class="detail">
+    <form method="dialog"><button class="close" aria-label="關閉">✕</button></form>
+    <div class="detail-body">
+      <div class="detail-cover" id="detailCover"></div>
+      <div class="detail-info">
+        <h2 id="detailTitle"></h2>
+        <p class="author" id="detailAuthor"></p>
+        <p class="meta" id="detailMeta"></p>
+        <div class="tags" id="detailTags"></div>
+        <p class="desc" id="detailDesc"></p>
+        <div class="progress-line" id="detailProgress"></div>
+        <div class="actions">
+          <a class="btn primary" id="detailRead">開始閱讀</a>
+          <button class="btn" id="detailFav">☆ 加入收藏</button>
+          <a class="btn" id="detailDownload" download>下載</a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <footer class="site-footer container">
+    <p>閱讀進度與收藏只存在你的瀏覽器中。</p>
+  </footer>
+
+  <script src="js/common.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

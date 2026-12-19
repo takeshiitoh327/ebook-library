@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>閱讀器 — 線上電子書書庫</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="reader-page">
+  <header class="reader-bar">
+    <a class="icon-btn" href="./" title="回書庫">←</a>
+    <button class="icon-btn" id="tocBtn" title="目錄">☰</button>
+    <h1 id="bookTitle">載入中…</h1>
+    <span class="percent" id="percent"></span>
+    <button class="icon-btn" id="settingsBtn" title="閱讀設定">Aa</button>
+  </header>
+
+  <aside class="panel" id="tocPanel" hidden>
+    <h3>目錄</h3>
+    <ol id="toc"></ol>
+  </aside>
+
+  <aside class="panel right" id="settingsPanel" hidden>
+    <h3>閱讀設定</h3>
+    <label>字級
+      <span class="row">
+        <button class="btn small" data-font="-1">A-</button>
+        <span id="fontSizeLabel">18</span>
+        <button class="btn small" data-font="1">A+</button>
+      </span>
+    </label>
+    <label>主題
+      <span class="row">
+        <button class="swatch light" data-theme="light" title="白">白</button>
+        <button class="swatch sepia" data-theme="sepia" title="米">米</button>
+        <button class="swatch dark" data-theme="dark" title="黑">黑</button>
+      </span>
+    </label>
+    <label>行高
+      <input type="range" id="lineHeight" min="1.4" max="2.4" step="0.1">
+    </label>
+    <label>字體
+      <select id="fontFamily">
+        <option value="sans">黑體</option>
+        <option value="serif">明體</option>
+      </select>
+    </label>
+  </aside>
+
+  <main id="viewer" class="viewer"></main>
+
+  <nav class="reader-nav" id="pager" hidden>
+    <button class="btn" id="prevBtn">‹ 上一頁</button>
+    <button class="btn" id="nextBtn">下一頁 ›</button>
+  </nav>
+
+  <script src="js/common.js"></script>
+  <script src="js/reader.js"></script>
+</body>
+</html>

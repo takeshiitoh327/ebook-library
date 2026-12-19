@@ -1,0 +1,64 @@
+{
+  "books": [
+    {
+      "id": "47ff8c",
+      "title": "書庫使用說明",
+      "author": "書庫管理員",
+      "file": "books/使用說明.md",
+      "format": "md",
+      "category": "說明",
+      "tags": [
+        "教學",
+        "Markdown"
+      ],
+      "description": "如何使用這個線上書庫、加入新書，以及閱讀小技巧。",
+      "added": "2026-12-19"
+    },
+    {
+      "id": "801fd4",
+      "title": "古文選讀",
+      "author": "陶淵明、周敦頤、劉禹錫",
+      "file": "books/古文選讀.txt",
+      "format": "txt",
+      "category": "古典文學",
+      "tags": [
+        "古文",
+        "散文",
+        "公版"
+      ],
+      "description": "收錄〈桃花源記〉〈愛蓮說〉〈陋室銘〉三篇經典短文。",
+      "added": "2026-12-19"
+    },
+    {
+      "id": "3245a0",
+      "title": "唐詩五首",
+      "author": "李白 等",
+      "file": "books/唐詩五首.epub",
+      "format": "epub",
+      "category": "古典文學",
+      "tags": [
+        "唐詩",
+        "詩歌",
+        "公版"
+      ],
+      "description": "收錄〈靜夜思〉〈春曉〉〈登鸛雀樓〉〈相思〉〈江雪〉五首膾炙人口的唐代五言絕句。",
+      "added": "2026-12-19",
+      "language": "zh-Hant",
+      "cover": "covers/3245a0.jpg"
+    },
+    {
+      "id": "f5a9d5",
+      "title": "論語選讀",
+      "author": "孔子弟子及再傳弟子",
+      "file": "books/論語選讀.pdf",
+      "format": "pdf",
+      "category": "經典",
+      "tags": [
+        "儒家",
+        "公版"
+      ],
+      "description": "節錄〈學而〉〈為政〉〈述而〉篇中的名句。",
+      "added": "2026-12-19"
+    }
+  ]
+}
