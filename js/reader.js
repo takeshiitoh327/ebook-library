@@ -11,9 +11,14 @@
     oldsong: '"KingHwa_OldSong", "Noto Serif TC", "Songti TC", "PMingLiU", serif',
   };
   const settings = {
-    fontSize: 18, theme: 'light', lineHeight: 1.8, fontFamily: 'sans',
+    fontSize: 18, theme: 'light', lineHeight: 1.8, fontFamily: 'oldsong',
     ...Store.get('readerSettings', {}),
   };
+  // 預設字體改為京華老宋體：原本停在舊預設「黑體」的人改用老宋體一次，自己選過明體的不動
+  if (!settings.oldSongDefault) {
+    if (settings.fontFamily === 'sans') settings.fontFamily = 'oldsong';
+    settings.oldSongDefault = true;
+  }
 
   let book;
   try {
@@ -100,7 +105,7 @@
   function loadOldSong() {
     const note = $('fontNote');
     if (oldSongReady) { note.textContent = '京華老宋體 © 特里王'; return; }
-    note.textContent = '字型下載中（約 35 MB，只需下載一次）…';
+    note.textContent = '京華老宋體下載中（約 25 MB，只需下載一次），完成前先以明體顯示…';
     document.fonts.load('1em "KingHwa_OldSong"', '永').then(faces => {
       oldSongReady = faces.length > 0;
       if (settings.fontFamily !== 'oldsong') return;
