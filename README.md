@@ -16,10 +16,24 @@
 - 沒有封面的書會依書名自動產生封面
 - 閱讀函式庫（epub.js、JSZip、pdf.js）已放在 `vendor/`，不依賴外部 CDN
 
+## 星雲大師全集閱讀模式
+
+頁首的「星雲大師全集」（`hsingyun.html`）可以瀏覽與閱讀 [星雲大師全集](https://books.masterhsingyun.org/)：
+
+- 依 14 大類瀏覽書目，或搜尋書名
+- 用本站閱讀器閱讀（字級、行高、字體、背景主題都適用），章節可用「上一頁／下一頁」或鍵盤 ← → 切換
+- **閱讀紀錄**：自動記住每本書讀到哪一章、捲到哪裡，下次從「繼續閱讀」點進去就回到原處
+- 目錄中讀到章末的章節會標上 ✓，書單上顯示每本書的閱讀百分比
+
+內文是即時從全集官網的公開 API（`cpintro.fgs.org.tw`）讀取，本站不儲存任何內文；只會把每本書的目錄快取在瀏覽器 30 天，減少對官網的請求。
+全集內容著作權屬佛光山所有，此功能僅供個人閱讀；若要公開提供給他人使用，請先取得佛光山同意。
+官網的 API 沒有公開文件，日後若改版，這個功能可能需要跟著調整。
+
 ## 專案結構
 
 ```
 index.html              書庫首頁
+hsingyun.html           星雲大師全集瀏覽頁
 reader.html             閱讀器
 books.json              書目資料
 books/                  電子書檔案
@@ -28,6 +42,8 @@ css/style.css
 js/common.js            共用：書目載入、本機儲存、封面
 js/app.js               首頁邏輯
 js/reader.js            閱讀器邏輯
+js/hy-api.js            星雲大師全集 API、目錄、內文過濾
+js/hsingyun.js          全集瀏覽頁邏輯
 vendor/                 epub.js、JSZip、pdf.js
 tools/build_catalog.py  掃描 books/ 產生書目
 ```

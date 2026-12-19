@@ -2,7 +2,8 @@
 (async function () {
   const $ = id => document.getElementById(id);
   const viewer = $('viewer');
-  const id = new URLSearchParams(location.search).get('id');
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
 
   const settings = {
     fontSize: 18, theme: 'light', lineHeight: 1.8, fontFamily: 'sans',
@@ -11,9 +12,18 @@
 
   let book;
   try {
+    if (params.get('src') === 'hy') {
+      const hyNo = params.get('book');
+      if (!/^\d+$/.test(hyNo || '')) throw new Error('書號不正確');
+      book = { id: 'hy-' + hyNo, hyNo, title: '星雲大師全集', format: 'hy', file: '' };
+      $('backLink').href = 'hsingyun.html';
+      $('backLink').title = '回星雲大師全集';
+    }
+    if (!book) {
     const books = await Library.load();
     book = books.find(b => b.id === id);
     if (!book) throw new Error('找不到這本書');
+    }
   } catch (err) {
     $('bookTitle').textContent = '錯誤';
     viewer.innerHTML = `<p class="error">${escapeHtml(err.message)}</p>`;
@@ -29,7 +39,10 @@
     other.hidden = true;
     panel.hidden = !panel.hidden;
   }
-  $('tocBtn').onclick = () => togglePanel($('tocPanel'), $('settingsPanel'));
+  $('tocBtn').onclick = () => {
+    togglePanel($('tocPanel'), $('settingsPanel'));
+    if (!$('tocPanel').hidden) $('toc').querySelector('.current')?.scrollIntoView({ block: 'center' });
+  };
   $('settingsBtn').onclick = () => togglePanel($('settingsPanel'), $('tocPanel'));
   viewer.addEventListener('click', () => { $('tocPanel').hidden = true; $('settingsPanel').hidden = true; });
 
@@ -47,6 +60,8 @@
         a.href = '#';
         a.textContent = item.label.trim();
         a.style.paddingLeft = `${level * 1}em`;
+        if (item.current) a.classList.add('current');
+        if (item.done) a.classList.add('done');
         a.onclick = e => { e.preventDefault(); onPick(item); $('tocPanel').hidden = true; };
         li.appendChild(a);
         toc.appendChild(li);
@@ -93,16 +108,137 @@
   });
 
   // ---------- 各格式 ----------
+  applySettings();
   try {
-    if (book.format === 'epub') await openEpub();
+    if (book.format === 'hy') await openHsingyun();
+    else if (book.format === 'epub') await openEpub();
     else if (book.format === 'pdf') await openPdf();
     else await openText();
   } catch (err) {
     console.error(err);
-    viewer.innerHTML = `<p class="error">無法開啟此書：${escapeHtml(err.message)}</p>
-      <p class="error"><a href="${escapeHtml(book.file)}" download>直接下載檔案</a></p>`;
+    viewer.innerHTML = `<p class="error">無法開啟此書：${escapeHtml(err.message)}</p>` +
+      (book.file ? `<p class="error"><a href="${escapeHtml(book.file)}" download>直接下載檔案</a></p>` : '');
   }
   applySettings();
+
+  // ===== 星雲大師全集（即時從官網讀取）=====
+  async function openHsingyun() {
+    viewer.classList.add('text-viewer');
+    $('pager').hidden = false;
+    $('prevBtn').disabled = $('nextBtn').disabled = true;
+
+    let chapters = null;           // 依閱讀順序的章節
+    let tree = null;
+    let currentNo = null;
+    let rendered = false;          // 目前章節內文是否已顯示
+    let chapterName = saved.chapterName || '';
+    let bookName = saved.bookName || '';
+    const done = new Set(saved.read || []);
+
+    if (bookName) setTitle(bookName);
+    HY.bookName(book.hyNo).then(n => { if (n) { bookName = n; setTitle(n); } }).catch(() => {});
+
+    function setTitle(n) {
+      book.title = n;
+      $('bookTitle').textContent = n;
+      document.title = `${n} — 星雲大師全集`;
+    }
+    const indexOf = no => (chapters ? chapters.findIndex(c => c.no === no) : -1);
+
+    function updateNav() {
+      const i = indexOf(currentNo);
+      $('prevBtn').disabled = i <= 0;
+      $('nextBtn').disabled = i < 0 || i >= chapters.length - 1;
+      const pos = viewer.querySelector('.chapter-pos');
+      if (pos && i >= 0) pos.textContent = `${i + 1} / ${chapters.length}`;
+      const crumb = viewer.querySelector('.crumb');
+      if (crumb && i >= 0 && !crumb.textContent) crumb.textContent = chapters[i].path.map(HY.cleanName).join(' › ');
+      renderToc();
+    }
+
+    function renderToc() {
+      if (!tree) return;
+      const firstLeaf = n => (n.leaf ? n : n.children.map(firstLeaf).find(Boolean));
+      const map = nodes => nodes.map(n => ({
+        label: (n.leaf && done.has(n.no) ? '✓ ' : '') + HY.cleanName(n.name),
+        no: n.leaf ? n.no : firstLeaf(n)?.no,
+        current: n.leaf && n.no === currentNo,
+        done: n.leaf && done.has(n.no),
+        subitems: n.leaf ? [] : map(n.children),
+      }));
+      buildToc(map(tree), item => item.no && show(item.no));
+    }
+
+    function save() {
+      if (!currentNo || !rendered) return;
+      const max = document.documentElement.scrollHeight - innerHeight;
+      const ratio = max <= 4 ? 1 : Math.min(1, scrollY / max);
+      if (ratio >= 0.95 && !done.has(currentNo)) { done.add(currentNo); renderToc(); }
+      const i = indexOf(currentNo);
+      const percent = i >= 0 ? ((i + ratio) / chapters.length) * 100 : (saved.percent || 0);
+      setPercent(percent);
+      Library.saveProgress(book.id, {
+        chapter: currentNo, chapterName, scroll: ratio, percent,
+        bookName: bookName || undefined, read: [...done],
+      });
+    }
+    let st;
+    addEventListener('scroll', () => { clearTimeout(st); st = setTimeout(save, 300); });
+
+    async function show(no, scrollRatio = 0) {
+      currentNo = no;
+      rendered = false;
+      viewer.innerHTML = '<p class="muted loading">載入章節中…</p>';
+      scrollTo(0, 0);
+      let c;
+      try {
+        c = await HY.content(no);
+      } catch (err) {
+        if (currentNo !== no) return;
+        viewer.innerHTML = `<p class="error">${escapeHtml(err.message)}</p>
+          <p class="error"><button class="btn" id="retryBtn">重新載入</button></p>`;
+        $('retryBtn').onclick = () => show(no, scrollRatio);
+        return;
+      }
+      if (currentNo !== no) return; // 使用者已切換到別章
+      chapterName = c.cpchapter_name;
+      const i = indexOf(no);
+      const src = `${HY.SITE}app_page.html?chapter_no=${encodeURIComponent(no)}&bclass_no=0&nav=app_nav03`;
+      viewer.innerHTML = `<article class="prose hy-prose">
+          <p class="crumb">${i >= 0 ? escapeHtml(chapters[i].path.map(HY.cleanName).join(' › ')) : ''}</p>
+          <h2>${escapeHtml(HY.cleanName(c.cpchapter_name))}</h2>
+          <div>${HY.sanitize(c.cpchapter_contents)}</div>
+        </article>
+        <p class="chapter-pos"></p>
+        <p class="source-note">內容來源：<a href="${escapeHtml(src)}" target="_blank" rel="noopener">星雲大師全集</a>・著作權為佛光山所有</p>`;
+      rendered = true;
+      updateNav();
+      requestAnimationFrame(() => {
+        scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * scrollRatio);
+        save();
+      });
+    }
+
+    engine.prev = () => { const i = indexOf(currentNo); if (i > 0) show(chapters[i - 1].no); };
+    engine.next = () => { const i = indexOf(currentNo); if (i >= 0 && i < chapters.length - 1) show(chapters[i + 1].no); };
+
+    // 有上次紀錄就先顯示該章，目錄在背景載入
+    if (saved.chapter) show(saved.chapter, saved.scroll || 0);
+    else viewer.innerHTML = '<p class="muted loading">第一次開啟這本書，正在載入目錄…</p>';
+
+    try {
+      tree = await HY.tree(book.hyNo, n => {
+        if (!currentNo) viewer.innerHTML = `<p class="muted loading">第一次開啟這本書，正在載入目錄…（已載入 ${n} 個章節）</p>`;
+      });
+    } catch (err) {
+      if (!currentNo) throw err;
+      $('toc').innerHTML = `<li class="muted">目錄載入失敗：${escapeHtml(err.message)}，請重新整理頁面。</li>`;
+      return;
+    }
+    chapters = HY.flatten(tree);
+    if (!chapters.length) throw new Error('這本書沒有可閱讀的章節');
+    if (currentNo) { updateNav(); save(); } else show(chapters[0].no);
+  }
 
   // ===== 文字（TXT / Markdown）=====
   async function openText() {
