@@ -6,7 +6,12 @@ const HY = {
   TREE_TTL: 30 * 24 * 3600 * 1000, // 目錄快取 30 天
 
   async get(path) {
-    const res = await fetch(this.API + path);
+    let res;
+    try {
+      res = await fetch(this.API + path);
+    } catch {
+      throw new Error(navigator.onLine === false ? '目前沒有網路連線，全集需要連網才能閱讀' : '連不上全集網站，請稍後再試');
+    }
     if (!res.ok) throw new Error(`全集網站回應錯誤（HTTP ${res.status}）`);
     return res.json();
   },
