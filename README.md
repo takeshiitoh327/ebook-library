@@ -16,6 +16,20 @@
 - 沒有封面的書會依書名自動產生封面
 - 閱讀函式庫（epub.js、JSZip、pdf.js）已放在 `vendor/`，不依賴外部 CDN
 
+## 安裝成 App（PWA）
+
+這個網站可以安裝到手機或電腦，像一般 App 一樣從主畫面開啟（全螢幕、沒有網址列）：
+
+- **Android（Chrome）**：打開網站，點頁首的「安裝 App」按鈕；或點右上角「⋮」→「安裝應用程式」
+- **iPhone／iPad（Safari）**：點分享按鈕 →「加入主畫面」
+- **電腦（Chrome／Edge）**：點網址列右側的安裝圖示
+
+安裝後，書庫頁面和讀過的書會存在裝置上，沒有網路時也能打開（星雲大師全集仍需連網）。
+長按 App 圖示可直接跳到「星雲大師全集」。
+
+> 維護提醒：修改網站的 HTML、CSS、JS 後，請把 `sw.js` 開頭的 `VERSION` 加一（例如 `v1` → `v2`），
+> 已安裝的使用者才會拿到新版（下次開啟時背景更新，再下一次開啟生效）。
+
 ## 星雲大師全集閱讀模式
 
 頁首的「星雲大師全集」（`hsingyun.html`）可以瀏覽與閱讀 [星雲大師全集](https://books.masterhsingyun.org/)：
@@ -35,6 +49,9 @@
 index.html              書庫首頁
 hsingyun.html           星雲大師全集瀏覽頁
 reader.html             閱讀器
+manifest.webmanifest    App 名稱、圖示等設定（PWA）
+sw.js                   Service Worker：離線快取
+icons/                  App 圖示
 books.json              書目資料
 books/                  電子書檔案
 covers/                 封面圖片

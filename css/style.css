@@ -206,3 +206,12 @@ a { color: var(--accent); }
 .source-note { text-align: center; font-size: .8rem; opacity: .55; }
 .source-note a { color: inherit; }
 .panel ol a.done:not(.current) { opacity: .6; }
+.install-btn { background: var(--accent); border-color: var(--accent); color: var(--accent-text); white-space: nowrap; }
+.install-btn[hidden] { display: none; }
+.brand { white-space: nowrap; }
+@media (max-width: 560px) {
+  .header-inner { flex-wrap: wrap; height: auto; min-height: 56px; padding: 8px 20px; gap: 4px 8px; }
+  .site-nav { flex: 1 1 100%; justify-content: flex-start; gap: 2px; }
+  .site-nav .theme-toggle { margin-left: auto; }
+  .site-nav .install-btn { padding: 4px 10px; font-size: .85rem; }
+}

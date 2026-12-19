@@ -40,7 +40,7 @@
         <ul class="book-list"><li class="muted">載入中…</li></ul>
       </details>`).join('');
   }).catch(err => {
-    $('categories').innerHTML = `<p class="error">無法連線到全集網站：${escapeHtml(err.message)}</p>`;
+    $('categories').innerHTML = `<p class="error">${escapeHtml(err.message)}</p>`;
   });
 
   $('categories').addEventListener('toggle', async e => {

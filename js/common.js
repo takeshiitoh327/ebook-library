@@ -71,3 +71,28 @@ function coverHtml(book) {
     Store.set('siteTheme', next);
   });
 })();
+
+// PWA：註冊 Service Worker，並在瀏覽器允許時顯示「安裝 App」按鈕
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+(function initInstall() {
+  let deferred = null;
+  const btn = () => document.getElementById('installBtn');
+  addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferred = e;
+    if (btn()) btn().hidden = false;
+  });
+  addEventListener('appinstalled', () => {
+    deferred = null;
+    if (btn()) btn().hidden = true;
+  });
+  document.addEventListener('click', async e => {
+    if (e.target.id !== 'installBtn' || !deferred) return;
+    deferred.prompt();
+    await deferred.userChoice;
+    deferred = null;
+    e.target.hidden = true;
+  });
+})();
