@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>星雲大師全集 — 線上電子書書庫</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./">📚 線上電子書書庫</a>
+      <nav class="site-nav">
+        <a href="./">我的書庫</a>
+        <a href="hsingyun.html" class="active">星雲大師全集</a>
+        <button class="theme-toggle" id="themeToggle" title="切換深色／淺色">🌓</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container hy">
+    <h1 class="page-title">星雲大師全集</h1>
+
+    <section id="continueSection" hidden>
+      <h2>繼續閱讀</h2>
+      <div class="continue-list" id="continueList"></div>
+    </section>
+
+    <section>
+      <form class="toolbar" id="searchForm">
+        <input id="search" type="search" placeholder="搜尋全集書名，例如：金剛經" autocomplete="off">
+        <button class="btn primary" type="submit">搜尋</button>
+      </form>
+      <div id="searchResults"></div>
+    </section>
+
+    <section>
+      <h2>分類目錄</h2>
+      <div id="categories" class="categories"><p class="muted">載入中…</p></div>
+    </section>
+  </main>
+
+  <footer class="site-footer container">
+    <p>內容來源：<a href="https://books.masterhsingyun.org/" target="_blank" rel="noopener">星雲大師全集</a>
+      ・著作權為佛光山所有，本頁僅供個人閱讀。<br>閱讀紀錄只存在你的瀏覽器中。</p>
+  </footer>
+
+  <script src="js/common.js"></script>
+  <script src="js/hy-api.js"></script>
+  <script src="js/hsingyun.js"></script>
+</body>
+</html>
