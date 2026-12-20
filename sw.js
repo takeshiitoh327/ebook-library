@@ -1,6 +1,6 @@
 // Service Worker：讓書庫可安裝成 App，並快取頁面與讀過的書
 // 修改網站檔案後，把版本號加一，讓使用者取得新版
-const VERSION = 'v8';
+const VERSION = 'v9';
 const SHELL = `ebl-shell-${VERSION}`;
 const BOOKS = 'ebl-books'; // 讀過的書檔、封面、函式庫與字型，跨版本保留
 const NETWORK_TIMEOUT = 4000; // 網路太慢時改用快取（毫秒）

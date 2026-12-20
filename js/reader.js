@@ -380,9 +380,10 @@
     // 分段方式必須和 tools/fetch_cbeta.py 的 hy_paras() 一致
     const hyParas = h => (h || '').split(/(?:<br\s*\/?>\s*){2,}/).filter(p => plain(p));
 
-    function dzBar() {
+    function dzBar(dz) {
+      const parts = Object.entries(DZ_PARTS).filter(([k]) => dz.kind !== 'jiang' || k === 'jiang');
       return `<div class="dz-bar" role="group" aria-label="對照內容">
-        <span>星雲大師講解：</span>${Object.entries(DZ_PARTS).map(([k, label]) =>
+        <span>星雲大師講解：</span>${parts.map(([k, label]) =>
           `<button class="btn small dz-toggle${settings.dzHide[k] ? '' : ' on'}" data-dz="${k}" aria-pressed="${!settings.dzHide[k]}">${label}</button>`).join('')}
       </div>`;
     }
@@ -406,7 +407,37 @@
         </div>`).join('') + '<div class="dz-jiang"></div>';
     }
 
+    // 講話不附譯文的經：每段原文後面接星雲大師針對這段的講解
+    async function fillJiang(dz, idx) {
+      const status = viewer.querySelector('.dz-status');
+      let paras;
+      try {
+        const cs = await Promise.all(dz.chapters.map(c => HY.content(c.no)));
+        paras = cs.map(c => hyParas(c.cpchapter_contents));
+      } catch (err) {
+        if (current === idx && status) status.textContent = `講解載入失敗：${err.message}`;
+        return;
+      }
+      if (current !== idx) return;
+      if (paras.some((ps, i) => ps.length !== dz.chapters[i].n)) {
+        if (status) status.textContent = '全集網站的內容有更新，暫時無法逐段對照，請用下方按鈕閱讀講話。';
+        return;
+      }
+      const shown = new Set();
+      viewer.querySelectorAll('.dz-ex').forEach(box => {
+        const u = dz.units[Number(box.dataset.unit)];
+        const body = u.h.map(([ci, a, b]) => {
+          const head = shown.has(ci) ? '' : `<h5>${escapeHtml(dz.chapters[ci].label)}</h5>`;
+          shown.add(ci);
+          return head + paras[ci].slice(a, b).map(p => `<p>${HY.sanitize(p)}</p>`).join('');
+        }).join('');
+        box.innerHTML = body ? `<div class="dz-jx"><h4>講解</h4>${body}</div>` : '';
+      });
+      if (status) status.remove();
+    }
+
     async function fillDuizhao(dz, idx) {
+      if (dz.kind === 'jiang') return fillJiang(dz, idx);
       const status = viewer.querySelector('.dz-status');
       let jing, yi;
       try {
@@ -461,10 +492,12 @@
           ${current === 0 ? `<p class="crumb">${escapeHtml(data.title)}・${escapeHtml(data.byline)}</p>` : ''}
           <h2>${escapeHtml(sec.heading || sec.title)}</h2>
           ${current === 0 && data.note ? `<p class="muted small">${escapeHtml(data.note)}</p>` : ''}
-          ${dz ? dzBar() + '<p class="dz-status muted small">正在載入星雲大師的註釋與譯文…</p>' : ''}
+          ${dz ? dzBar(dz) + `<p class="dz-status muted small">正在載入星雲大師的${dz.kind === 'jiang' ? '講解' : '註釋與譯文'}…</p>` : ''}
           ${/目錄|目次/.test(sec.title) ? listToc(sec) : dz ? dzBody(dz) : sec.html}
         </article>
-        ${dz ? '<p class="source-note">註釋、譯文、講解：星雲大師《' + escapeHtml(sec.hy?.[0]?.label?.split('・')[0] || '講話') + '》・著作權為佛光山所有。譯文為自動逐段對應，偶有前後差一段。</p>' : ''}
+        ${!dz ? '' : dz.kind === 'jiang'
+          ? '<p class="source-note">講解：星雲大師《' + escapeHtml(dz.label) + '》・著作權為佛光山所有。講解依講話中引用經文的位置自動對應到原文段落。</p>'
+          : '<p class="source-note">註釋、譯文、講解：星雲大師《' + escapeHtml(sec.hy?.[0]?.label?.split('・')[0] || '講話') + '》・著作權為佛光山所有。譯文為自動逐段對應，偶有前後差一段。</p>'}
         ${hyBox(sec)}
         <p class="chapter-pos">${current + 1} / ${sections.length}</p>
         <div class="source-note cbeta-notice">

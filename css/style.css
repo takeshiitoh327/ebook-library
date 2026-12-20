@@ -267,20 +267,24 @@ a { color: var(--accent); }
 .dz-unit { margin: 0 0 1.6em; }
 .dz-text p:last-child { margin-bottom: .5em; }
 .dz-ex:empty { display: none; }
-.dz-notes, .dz-yi {
+.dz-notes, .dz-yi, .dz-jx {
   margin: .4em 0 0; padding: .6em 1em; border-left: 3px solid color-mix(in srgb, currentColor 25%, transparent);
   background: color-mix(in srgb, currentColor 4%, transparent); border-radius: 0 8px 8px 0;
   font-size: .88em; line-height: 1.75;
 }
 .dz-yi { border-left-color: color-mix(in srgb, #2563eb 60%, transparent); }
-.dz-notes h4, .dz-yi h4 {
+.dz-jx { border-left-color: color-mix(in srgb, #b45309 60%, transparent); }
+.dz-notes h4, .dz-yi h4, .dz-jx h4 {
   margin: 0 0 .3em; font-size: .8rem; letter-spacing: .1em; opacity: .65;
   font-family: system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
 }
 .dz-notes ul { margin: 0; padding-left: 1.2em; }
 .dz-notes li { margin: .2em 0; }
-.dz-yi p { margin: 0 0 .5em; }
-.dz-yi p:last-child { margin-bottom: 0; }
+.dz-yi p, .dz-jx p { margin: 0 0 .5em; }
+.dz-yi p:last-child, .dz-jx p:last-child { margin-bottom: 0; }
+.dz-jx h5 { margin: .9em 0 .3em; font-size: 1em; }
+.dz-jx h4 + h5 { margin-top: 0; }
 .dz-jiang-part { margin-top: 2.5em; padding-top: 1em; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
 .dz-jiang-part h3 { font-size: 1.2em; }
-.cbeta-prose.hide-notes .dz-notes, .cbeta-prose.hide-yi .dz-yi, .cbeta-prose.hide-jiang .dz-jiang { display: none; }
+.cbeta-prose.hide-notes .dz-notes, .cbeta-prose.hide-yi .dz-yi,
+.cbeta-prose.hide-jiang .dz-jiang, .cbeta-prose.hide-jiang .dz-jx { display: none; }
