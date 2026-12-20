@@ -434,7 +434,7 @@
         const u = dz.units[Number(box.dataset.unit)];
         const marks = [...new Set(jps.slice(u.j[0], u.j[1]).join('').match(/\*(\d+)/g) || [])].map(m => m.slice(1));
         const noteHtml = marks.filter(n => notes[n]).map(n => `<li>${notes[n]}</li>`).join('');
-        const yiHtml = yps.slice(u.t[0], u.t[1]).map(p => `<p>${HY.sanitize(p)}</p>`).join('');
+        const yiHtml = yps.slice(u.t[0], u.t[1]).filter(p => plain(p) !== '譯文').map(p => `<p>${HY.sanitize(p)}</p>`).join('');
         box.innerHTML = (noteHtml ? `<div class="dz-notes"><h4>註釋</h4><ul>${noteHtml}</ul></div>` : '') +
           (yiHtml ? `<div class="dz-yi"><h4>譯文</h4>${yiHtml}</div>` : '');
       });

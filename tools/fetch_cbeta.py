@@ -349,6 +349,73 @@ def kingkong_splits(book):
 
 
 # ---------- 原文、註釋、譯文逐段對照 ----------
+# 自動對應後逐段人工檢查過；以下是修正（文字為段落開頭，用來找段落）：
+#   ('move', 譯文開頭, 經文開頭)：這段譯文應該接在那段經文後面
+#   ('merge', 經文開頭)：這段經文和前一段合併（一段譯文橫跨兩段經文時）
+DZ_FIXES = {
+    'T2008': {
+        '行由第一': [
+            ('move', '我聽了後，問五祖說', '祖復曰'),
+            ('move', '五祖說：「你到廣西懷集', '祖復曰'),
+        ],
+        '機緣第七': [
+            ('merge', '不知一法守空知'),
+            ('merge', '諸求二乘人'),
+            ('move', '智通聞偈後立即領悟', '通頓悟性智'),
+            ('move', '三身原來是我的體性', '三身元我體'),
+        ],
+        '頓漸第八': [
+            ('merge', '師曰：「汝從玉泉來'),
+            ('merge', '我今不施功'),
+        ],
+        '付囑第十': [
+            ('merge', '邪迷之時魔在舍'),
+            ('merge', '十一月十三日'),
+        ],
+    },
+}
+
+
+def apply_fixes(units, fixes, jtexts, ytexts, title):
+    def unit_of_jing(prefix):
+        for k, u in enumerate(units):
+            if jtexts[u['j'][0]].strip().startswith(prefix):
+                return k
+        raise SystemExit(f'{title}：修正表找不到經文「{prefix}」')
+
+    for fix in fixes:
+        if fix[0] == 'merge':
+            k = unit_of_jing(fix[1])
+            a, b = units[k - 1], units.pop(k)
+            a['html'] += b['html']
+            a['j'] = [a['j'][0], b['j'][1]]
+            a['t'] = [min(a['t'][0], b['t'][0]), max(a['t'][1], b['t'][1])]
+        elif fix[0] == 'move':
+            t = next((i for i, x in enumerate(ytexts) if x.strip().startswith(fix[1])), None)
+            if t is None:
+                raise SystemExit(f'{title}：修正表找不到譯文「{fix[1]}」')
+            k2 = unit_of_jing(fix[2])
+            owner = [None] * len(ytexts)
+            for k, u in enumerate(units):
+                for i in range(*u['t']):
+                    owner[i] = k
+            owner[t] = k2
+            for i in range(len(owner)):  # 前後順序不能倒
+                if owner[i] is None:
+                    continue
+                if i < t:
+                    owner[i] = min(owner[i], k2)
+                elif i > t:
+                    owner[i] = max(owner[i], k2)
+            pos = 0
+            for k, u in enumerate(units):
+                mine = [i for i, o in enumerate(owner) if o == k]
+                u['t'] = [mine[0], mine[-1] + 1] if mine else [pos, pos]
+                pos = u['t'][1]
+        else:
+            raise SystemExit(f'未知的修正：{fix}')
+    return units
+
 # 星雲大師的講話是在讀者閱讀時才從全集官網讀取，這裡只記下「CBETA 原文的哪一段對應講話的第幾段」。
 # 講話內文的分段方式必須和 js/reader.js 的 hyParas() 完全一致。
 content_cache = {}
@@ -425,24 +492,38 @@ def align_paras(src, tgt, max_a=3, max_b=8):
 
 
 def refine(beads, src, tgt):
-    """微調相鄰兩段的交界：交界上的譯文段落，歸給用字比較像的那一段經文。"""
-    def score(t, a, b):
-        g, u = bigrams(t), set(norm(t))
-        sg, su = set().union(*[bigrams(x) for x in src[a:b]]), set(''.join(norm(x) for x in src[a:b]))
-        return (len(g & sg) / max(1, len(g))) * 2 + len(u & su) / max(1, len(u))
+    """重新決定相鄰兩段的交界：把交界附近的譯文段落，分給用字（依罕見程度加權）比較像的那一段經文。"""
+    def feats(x):
+        x = norm(x)
+        return set(x) | {x[i:i + 2] for i in range(len(x) - 1)}
+    F = [feats(x) for x in src]
+    df = {}
+    for fs in F:
+        for x in fs:
+            df[x] = df.get(x, 0) + 1
+    idf = {x: math.log((len(src) + 1) / (n + 0.5)) for x, n in df.items()}
+    FT = [feats(x) for x in tgt]
+
+    def sim(t, a, b):
+        fs = set().union(*F[a:b])
+        tot = sum(idf.get(x, math.log(len(src) + 2)) for x in FT[t]) or 1
+        return sum(idf[x] for x in FT[t] & fs) / tot
+
     beads = [[list(a), list(t)] for a, t in beads]
     for _ in range(3):
         for k in range(len(beads) - 1):
             (a0, a1), t = beads[k]
             (b0, b1), u = beads[k + 1]
-            # 前一段最後一段譯文 → 移到後一段？
-            while t[1] - t[0] > 1 and score(tgt[t[1] - 1], b0, b1) > score(tgt[t[1] - 1], a0, a1) + 0.35:
-                t[1] -= 1
-                u[0] -= 1
-            # 後一段第一段譯文 → 移到前一段？
-            while u[1] - u[0] > 1 and score(tgt[u[0]], a0, a1) > score(tgt[u[0]], b0, b1) + 0.35:
-                u[0] += 1
-                t[1] += 1
+            lo, hi = t[0], u[1]
+            if hi - lo < 2:
+                continue
+            best, split = None, t[1]
+            for sp in range(lo + 1, hi):
+                score = sum(sim(x, a0, a1) for x in range(lo, sp)) + sum(sim(x, b0, b1) for x in range(sp, hi))
+                score -= 0.02 * abs(sp - t[1])  # 差不多時維持原本的切法
+                if best is None or score > best:
+                    best, split = score, sp
+            t[1] = u[0] = split
     return [(tuple(a), tuple(t)) for a, t in beads]
 
 
@@ -500,7 +581,7 @@ def cut_blocks(blocks, cuts):
     return pieces
 
 
-def duizhao(sec, parts):
+def duizhao(sec, parts, fixes=()):
     """產生一品的逐段對照資料；講話沒有「經文／原典」或「譯文」章節時回傳 None。"""
     jing = next((p for p in parts if '經文' in p['label'] or '原典' in p['label']), None)
     yi = next((p for p in parts if '譯文' in p['label']), None)
@@ -562,6 +643,7 @@ def duizhao(sec, parts):
         k += 1
     if norm(strip_tags(''.join(u['html'] for u in units))) != cb:
         raise SystemExit(f'{sec["title"]}：切段後的原文和 CBETA 不一致，停止轉檔')
+    units = apply_fixes(units, fixes, jtexts, ytexts, sec['title'])
     jiang = [p for p in parts if p is not jing and p is not yi]
     return {'jing': jing['chapter'], 'yi': yi['chapter'], 'jn': len(jps), 'tn': len(yps),
             'jiang': jiang, 'units': units}
@@ -641,7 +723,7 @@ def build(cfg):
                 s.setdefault('hy', []).append({
                     'book': rule['book'], 'label': f'{bname}・{clean(node["name"])}',
                     'chapter': parts[0]['chapter'] if parts else None, 'parts': parts})
-                dz = duizhao(s, parts)
+                dz = duizhao(s, parts, DZ_FIXES.get(cfg['id'], {}).get(s['title'], []))
                 if dz:
                     s['duizhao'] = dz
 
