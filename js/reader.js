@@ -332,6 +332,46 @@
       return rows.length ? `<aside class="hy-box"><h3>🪷 星雲大師講解</h3>${rows.join('')}</aside>` : '';
     }
 
+    // 經文中的「目錄」改成條列式，每一項連到對應的段落（文字不變，只改排版）
+    function findSection(name) {
+      const names = sections.map(x => [x.title, x.heading || '']);
+      let i = names.findIndex(n => n.some(t => t.startsWith(name)));
+      if (i < 0) i = names.findIndex(n => n.some(t => t.includes(name)));
+      return i;
+    }
+    function listToc(sec) {
+      const doc = new DOMParser().parseFromString(`<div>${sec.html}</div>`, 'text/html');
+      const link = (name, i, extra = '') =>
+        `<li>${i >= 0 ? `<a href="#" data-sec="${i}">${escapeHtml(name)}</a>` : escapeHtml(name)}${extra}</li>`;
+      let groups = 0;
+      const parts = [...doc.body.firstChild.children].map(el => {
+        const note = el.querySelector('.note')?.outerHTML || '';
+        el.querySelector('.note')?.remove();
+        const tokens = el.textContent.split(/[\s　]+/).filter(Boolean);
+        if (tokens.length < 2 || !/[\u3400-\u9fff]/.test(tokens[0])) return `<p class="muted small">${el.innerHTML}${note}</p>`;
+        groups++;
+        const [label, ...items] = tokens;
+        const lis = items.map((name, n) => {
+          const extra = n === items.length - 1 ? note : '';
+          const i = findSection(name);
+          // 「序贊」這類合寫的項目，拆成「序」「贊」各自連結
+          if (i < 0 && name.length > 1) {
+            const each = [...name].map(ch => sections.findIndex(x => x.title.endsWith(ch)));
+            if (each.every(x => x >= 0)) return [...name].map((ch, k) => link(ch, each[k], k === name.length - 1 ? extra : '')).join('');
+          }
+          return link(name, i, extra);
+        }).join('');
+        return `<section class="cb-toc-group"><h3>${escapeHtml(label)}</h3><ul>${lis}</ul></section>`;
+      });
+      return groups ? `<div class="cb-toc">${parts.join('')}</div>` : sec.html;
+    }
+    viewer.addEventListener('click', e => {
+      const a = e.target.closest('a[data-sec]');
+      if (!a) return;
+      e.preventDefault();
+      show(Number(a.dataset.sec));
+    });
+
     function show(i, scrollRatio = 0) {
       current = Math.max(0, Math.min(sections.length - 1, i));
       const sec = sections[current];
@@ -339,7 +379,7 @@
           ${current === 0 ? `<p class="crumb">${escapeHtml(data.title)}・${escapeHtml(data.byline)}</p>` : ''}
           <h2>${escapeHtml(sec.heading || sec.title)}</h2>
           ${current === 0 && data.note ? `<p class="muted small">${escapeHtml(data.note)}</p>` : ''}
-          ${sec.html}
+          ${/目錄|目次/.test(sec.title) ? listToc(sec) : sec.html}
         </article>
         ${hyBox(sec)}
         <p class="chapter-pos">${current + 1} / ${sections.length}</p>

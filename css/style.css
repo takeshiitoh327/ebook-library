@@ -249,3 +249,9 @@ a { color: var(--accent); }
 .xref { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .xref[hidden] { display: none; }
 .cbeta-notice { line-height: 1.6; max-width: 42em; margin: 1em auto 2em; }
+.cb-toc-group { margin: 0 0 1.2em; }
+.cb-toc-group h3 { font-size: 1em; margin: 0 0 .4em; opacity: .7; }
+.cb-toc-group ul { margin: 0; padding-left: 1.6em; list-style: disc; }
+.cb-toc-group li { margin: .25em 0; }
+.cb-toc-group a { color: inherit; text-decoration: none; border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent); }
+.cb-toc-group a:hover { border-bottom-color: currentColor; }
