@@ -8,8 +8,10 @@ CBETA 的 API 不允許瀏覽器跨網域讀取，所以在這裡先轉好存進
       python3 tools/fetch_cbeta.py T2008      # 只下載指定經典（目錄 index.json 一律重建）
       python3 tools/fetch_cbeta.py --index    # 只重建 index.json
 """
+import difflib
 import html
 import json
+import math
 import re
 import sys
 import time
@@ -346,6 +348,225 @@ def kingkong_splits(book):
     return splits
 
 
+# ---------- 原文、註釋、譯文逐段對照 ----------
+# 星雲大師的講話是在讀者閱讀時才從全集官網讀取，這裡只記下「CBETA 原文的哪一段對應講話的第幾段」。
+# 講話內文的分段方式必須和 js/reader.js 的 hyParas() 完全一致。
+content_cache = {}
+
+
+def hy_content(no):
+    if no not in content_cache:
+        data = get_json(f'{HY}cpchapter/getcpcontentsbyno/{no}')
+        content_cache[no] = (data[0] if isinstance(data, list) else data)['cpchapter_contents'] or ''
+        time.sleep(0.2)
+    return content_cache[no]
+
+
+def hy_paras(h):
+    """以連續兩個以上 <br> 分段，去掉標籤後的空段落不算。"""
+    return [p for p in re.split(r'(?:<br\s*/?>\s*){2,}', h) if strip_tags(p).strip()]
+
+
+def jing_range(ps):
+    """經文段落的範圍：「原典」標題之後、「註釋」之前。"""
+    texts = [strip_tags(p).strip() for p in ps]
+    start = texts.index('原典') + 1 if '原典' in texts else 0
+    end = texts.index('註釋') if '註釋' in texts else len(ps)
+    return start, end
+
+
+def bigrams(s):
+    s = norm(s)
+    return {s[i:i + 2] for i in range(len(s) - 1)}
+
+
+def phi(x):
+    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
+
+
+def align_paras(src, tgt, max_a=3, max_b=8):
+    """經文段落對譯文段落：依共同字詞與長度比例做單調對齊，回傳 [((a0,a1),(b0,b1)), …]。"""
+    gs, gt = [bigrams(x) for x in src], [bigrams(x) for x in tgt]
+    ls, lt = [max(1, len(norm(x))) for x in src], [max(1, len(norm(x))) for x in tgt]
+    c = sum(lt) / sum(ls)
+    s2 = 6.8 * c
+    n, m = len(src), len(tgt)
+    INF = float('inf')
+    D = [[INF] * (m + 1) for _ in range(n + 1)]
+    B = [[None] * (m + 1) for _ in range(n + 1)]
+    D[0][0] = 0
+    for i in range(n + 1):
+        for j in range(m + 1):
+            if D[i][j] == INF:
+                continue
+            for a in range(max_a + 1):
+                for b in range(max_b + 1):
+                    if (a == 0 and b == 0) or i + a > n or j + b > m:
+                        continue
+                    if a == 0 or b == 0:
+                        cost = 12
+                    else:
+                        A = set().union(*gs[i:i + a])
+                        T = set().union(*gt[j:j + b])
+                        dice = 2 * len(A & T) / max(1, len(A) + len(T))
+                        x, y = sum(ls[i:i + a]), sum(lt[j:j + b])
+                        d = (y - x * c) / math.sqrt(max(1, x) * s2)
+                        p = max(1e-9, 2 * (1 - phi(abs(d))))
+                        cost = -0.5 * math.log(p) - 20 * dice + 1.5 * (a - 1) + 0.3 * (b - 1)
+                    if D[i][j] + cost < D[i + a][j + b]:
+                        D[i + a][j + b] = D[i][j] + cost
+                        B[i + a][j + b] = (a, b)
+    out, i, j = [], n, m
+    while i or j:
+        a, b = B[i][j]
+        out.append(((i - a, i), (j - b, j)))
+        i, j = i - a, j - b
+    return out[::-1]
+
+
+def refine(beads, src, tgt):
+    """微調相鄰兩段的交界：交界上的譯文段落，歸給用字比較像的那一段經文。"""
+    def score(t, a, b):
+        g, u = bigrams(t), set(norm(t))
+        sg, su = set().union(*[bigrams(x) for x in src[a:b]]), set(''.join(norm(x) for x in src[a:b]))
+        return (len(g & sg) / max(1, len(g))) * 2 + len(u & su) / max(1, len(u))
+    beads = [[list(a), list(t)] for a, t in beads]
+    for _ in range(3):
+        for k in range(len(beads) - 1):
+            (a0, a1), t = beads[k]
+            (b0, b1), u = beads[k + 1]
+            # 前一段最後一段譯文 → 移到後一段？
+            while t[1] - t[0] > 1 and score(tgt[t[1] - 1], b0, b1) > score(tgt[t[1] - 1], a0, a1) + 0.35:
+                t[1] -= 1
+                u[0] -= 1
+            # 後一段第一段譯文 → 移到前一段？
+            while u[1] - u[0] > 1 and score(tgt[u[0]], a0, a1) > score(tgt[u[0]], b0, b1) + 0.35:
+                u[0] += 1
+                t[1] += 1
+    return [(tuple(a), tuple(t)) for a, t in beads]
+
+
+def cut_blocks(blocks, cuts):
+    """依照 CBETA 漢字位置把段落切開。cuts：漢字序號（遞增），回傳 len(cuts)+1 份 HTML。"""
+    # 每個漢字在哪個段落、HTML 的第幾個字元、是否在標籤（夾注）裡
+    chars = []
+    for bi, (kind, h) in enumerate(blocks):
+        depth, i = 0, 0
+        while i < len(h):
+            if h[i] == '<':
+                j = h.index('>', i)
+                tag = h[i:j + 1]
+                if not tag.startswith('<br'):
+                    depth += -1 if tag.startswith('</') else 1
+                i = j + 1
+                continue
+            if h[i] == '&':
+                j = h.index(';', i)
+                i = j + 1
+                continue
+            if norm(h[i]):
+                chars.append((bi, i, depth))
+            i += 1
+    OPEN = '「『（《〈“‘　 '
+    points = []  # (段落, HTML 位置)；位置 None 代表從段落開頭切
+    for k in cuts:
+        if k >= len(chars):
+            points.append((len(blocks), None))
+            continue
+        bi, pos, depth = chars[k]
+        kind, h = blocks[bi]
+        if kind not in ('p',) or depth:
+            points.append((bi, None))
+            continue
+        while pos > 0 and h[pos - 1] in OPEN:
+            pos -= 1
+        points.append((bi, None if pos == 0 else pos))
+    pieces = []
+    start = (0, None)
+    for end in points + [(len(blocks), None)]:
+        out = []
+        (sb, sp), (eb, ep) = start, end
+        for bi in range(sb, min(eb + 1, len(blocks))):
+            kind, h = blocks[bi]
+            a = sp if bi == sb and sp else 0
+            b = ep if bi == eb and ep is not None else (0 if bi == eb else len(h))
+            if b <= a:
+                continue
+            frag = h[a:b]
+            if frag.replace('　', '').strip():
+                out.append(block_html(kind, frag))
+        pieces.append(''.join(out))
+        start = end
+    return pieces
+
+
+def duizhao(sec, parts):
+    """產生一品的逐段對照資料；講話沒有「經文／原典」或「譯文」章節時回傳 None。"""
+    jing = next((p for p in parts if '經文' in p['label'] or '原典' in p['label']), None)
+    yi = next((p for p in parts if '譯文' in p['label']), None)
+    if not jing or not yi:
+        return None
+    jps, yps = hy_paras(hy_content(jing['chapter'])), hy_paras(hy_content(yi['chapter']))
+    j0, j1 = jing_range(jps)
+    jtexts = [re.sub(r'\*\d+', '', strip_tags(p)) for p in jps]
+    ytexts = [strip_tags(p) for p in yps]
+    # 金剛經原典開頭的「法會因由分第一」是分名，不在 CBETA 經文裡，併入第一段
+    head = 1 if j1 > j0 and re.search(r'分第', jtexts[j0]) and len(norm(jtexts[j0])) < 16 else 0
+    beads = refine(align_paras(jtexts[j0 + head:j1], ytexts), jtexts[j0 + head:j1], ytexts)
+    beads = [((a + j0 + head, b + j0 + head), t) for (a, b), t in beads]
+    if head:
+        (a, b), t = beads[0]
+        beads[0] = ((j0, b), t)
+    # 星雲書中每一段經文的開頭，對到 CBETA 原文的哪一個字
+    blocks = [(k, h) for k, h in sec['blocks']]
+    cb = ''.join(norm(strip_tags(h)) for k, h in blocks)
+    hy = ''
+    starts = {}
+    for i in range(j0 + head, j1):
+        starts[i] = len(hy)
+        hy += norm(jtexts[i])
+    sm = difflib.SequenceMatcher(None, cb, hy, autojunk=False)
+    mb = sm.get_matching_blocks()
+
+    def to_cb(k):
+        for a, b, size in mb:
+            if b <= k < b + size:
+                return a + (k - b)
+            if b > k:
+                return a
+        return len(cb)
+
+    body = blocks
+    cuts = [to_cb(starts[max(a, j0 + head)]) for (a, b), t in beads[1:]]
+    # 切點必須遞增；對不上的就和前一段合併
+    merged, last = [], -1
+    for bead, cut in zip(beads, [0] + cuts):
+        if merged and cut <= last:
+            (pa, pb), (pc, pd) = merged[-1][0]
+            (a, b), (c, d) = bead
+            merged[-1] = (((pa, b), (pc, d)), merged[-1][1])
+            continue
+        merged.append((bead, cut))
+        last = cut
+    pieces = cut_blocks(body, [cut for _, cut in merged[1:]])
+    units = [{'html': html_, 'j': list(j), 't': list(t)} for ((j, t), _), html_ in zip(merged, pieces)]
+    # 原文切不開的（例如偈頌整段），和下一段合併
+    k = 0
+    while k < len(units):
+        if not units[k]['html'] and len(units) > 1:
+            nxt = units[k + 1] if k + 1 < len(units) else units[k - 1]
+            nxt['j'] = [min(nxt['j'][0], units[k]['j'][0]), max(nxt['j'][1], units[k]['j'][1])]
+            nxt['t'] = [min(nxt['t'][0], units[k]['t'][0]), max(nxt['t'][1], units[k]['t'][1])]
+            units.pop(k)
+            continue
+        k += 1
+    if norm(strip_tags(''.join(u['html'] for u in units))) != cb:
+        raise SystemExit(f'{sec["title"]}：切段後的原文和 CBETA 不一致，停止轉檔')
+    jiang = [p for p in parts if p is not jing and p is not yi]
+    return {'jing': jing['chapter'], 'yi': yi['chapter'], 'jn': len(jps), 'tn': len(yps),
+            'jiang': jiang, 'units': units}
+
+
 # ---------- 主程式 ----------
 def build(cfg):
     work = cfg['work']
@@ -372,6 +593,10 @@ def build(cfg):
                 break
             if t.startswith(meta['title']) and len(t) > len(meta['title']) + 1:
                 t = t[len(meta['title']):]  # 「妙法蓮華經方便品第二」→「方便品第二」
+            if pending and len(norm(''.join(strip_tags(x) for _, x in pending))) > 120:
+                # 標題前已有正文（如金剛經整部經在「真言」之前），自成一段
+                sections.append({'title': title, 'level': 1, 'blocks': pending})
+                pending = []
             cur = {'title': t, 'level': level, 'heading': strip_tags(h).strip(), 'blocks': pending}
             pending = []
             sections.append(cur)
@@ -416,6 +641,9 @@ def build(cfg):
                 s.setdefault('hy', []).append({
                     'book': rule['book'], 'label': f'{bname}・{clean(node["name"])}',
                     'chapter': parts[0]['chapter'] if parts else None, 'parts': parts})
+                dz = duizhao(s, parts)
+                if dz:
+                    s['duizhao'] = dz
 
     out = {
         'id': cfg['id'], 'work': work, 'juans': juans, 'title': title,
@@ -428,6 +656,7 @@ def build(cfg):
             **({'heading': s['heading']} if s.get('heading') else {}),
             **({'hy': s['hy']} if s.get('hy') else {}),
             'html': ''.join(block_html(k, h) for k, h in s['blocks']),
+            **({'duizhao': s['duizhao']} if s.get('duizhao') else {}),
         } for s in sections],
     }
     return out
