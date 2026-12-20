@@ -288,3 +288,27 @@ a { color: var(--accent); }
 .dz-jiang-part h3 { font-size: 1.2em; }
 .cbeta-prose.hide-notes .dz-notes, .cbeta-prose.hide-yi .dz-yi,
 .cbeta-prose.hide-jiang .dz-jiang, .cbeta-prose.hide-jiang .dz-jx { display: none; }
+
+/* ---------- 電子紙模式 ---------- */
+.check-row input { width: auto; margin: 0 6px 0 0; vertical-align: middle; }
+.check-row small { display: block; margin-top: 4px; }
+.page-no { align-self: center; font-size: .85rem; opacity: .7; }
+html:root.eink {
+  --bg: #fff; --surface: #fff; --text: #000; --muted: #222; --border: #000;
+  --accent: #000; --accent-text: #fff; color-scheme: light; scroll-behavior: auto;
+}
+html.eink *, html.eink *::before, html.eink *::after {
+  transition: none !important; animation: none !important; box-shadow: none !important; text-shadow: none !important;
+}
+html.eink .reader-page { --r-bg: #fff; --r-text: #000; color-scheme: light; }
+html.eink .reader-page .pdf-viewer canvas { filter: none; }
+html.eink .muted, html.eink .reader-bar .percent, html.eink .chapter-pos, html.eink .page-no,
+html.eink .dz-toggle, html.eink .dz-bar span, html.eink .dz-notes h4, html.eink .dz-yi h4, html.eink .dz-jx h4 { opacity: 1; }
+html.eink a { color: #000; text-decoration: underline; }
+html.eink .btn, html.eink .reader-nav .btn { color: #000; background: #fff; border-color: #000; }
+html.eink .btn.primary, html.eink .dz-toggle.on { color: #fff; background: #000; }
+html.eink .reader-bar, html.eink .reader-nav, html.eink .panel { border-color: #000; }
+html.eink .dz-notes, html.eink .dz-yi, html.eink .dz-jx {
+  background: none; border-left: 3px solid #000; border-radius: 0;
+}
+html.eink .cover { border: 1px solid #000; }
