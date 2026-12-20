@@ -9,6 +9,7 @@ CBETA 的 API 不允許瀏覽器跨網域讀取，所以在這裡先轉好存進
       python3 tools/fetch_cbeta.py --index    # 只重建 index.json
 """
 import difflib
+from collections import Counter
 import html
 import json
 import math
@@ -34,17 +35,35 @@ WORKS = [
     {'id': 'T0235', 'work': 'T0235', 'split_by_hy': 5,
      'note': 'CBETA 原文不分段；此處依通行的昭明太子三十二分標題分段，方便對照星雲大師《金剛經講話》。',
      'hy': [{'book': 5, 'mode': 'ordinal'}, {'book': 7, 'mode': 'book'}]},
-    {'id': 'T0251', 'work': 'T0251', 'hy': [{'book': 8, 'mode': 'book'}]},
+    {'id': 'T0251', 'work': 'T0251', 'hy': [{'book': 8, 'mode': 'book'}],
+     'jdz': {'book': 8, 'section': '般若波羅蜜多心經', 'chapters': range(1005, 1013)}},
     {'id': 'T0262', 'work': 'T0262',
-     'hy': [{'book': 18, 'mode': 'book'}, {'book': 11, 'mode': 'sections', 'match': '普門品'}]},
+     'hy': [{'book': 18, 'mode': 'book'}, {'book': 11, 'mode': 'sections', 'match': '普門品'}],
+     'jdz': {'book': 11, 'section': '觀世音菩薩普門品第二十五', 'chapters': range(2165, 2172)}},
     {'id': 'T0475', 'work': 'T0475', 'hy': [{'book': 15, 'mode': 'book'}]},
     {'id': 'T0353', 'work': 'T0353',
-     'hy': [{'book': 14, 'mode': 'book'}, {'book': 14, 'mode': 'sections', 'match': '十受章'}]},
-    {'id': 'T0779', 'work': 'T0779', 'hy': [{'book': 17, 'mode': 'book'}]},
+     'hy': [{'book': 14, 'mode': 'book'}, {'book': 14, 'mode': 'sections', 'match': '十受章'}],
+     # 講話是白話解說，不直接引經文，依十受逐條指定位置
+     'jdz': {'book': 14, 'section': '十受章第二', 'chapters': range(9911, 9922), 'auto': False,
+             'anchors': [(9912, '世尊我從今日乃至菩提於所受戒不起犯心'), (9913, '世尊我從今日乃至菩提於諸尊長不起慢心'), (9914, '世尊我從今日乃至菩提於諸眾生不起恚心'),
+                         (9915, '世尊我從今日乃至菩提於他身色及外眾具'), (9916, '世尊我從今日乃至菩提於內外法不起慳心'), (9917, '世尊我從今日乃至菩提不自為己受畜財物'),
+                         (9918, '世尊我從今日乃至菩提不自為己行四攝法'), (9919, '世尊我從今日乃至菩提若見孤獨幽繫疾病'), (9920, '世尊我從今日乃至菩提若見捕養眾惡律儀'),
+                         (9921, '世尊我從今日乃至菩提攝受正法終不忘失'), (None, '法主世尊現為我證')]}},
+    {'id': 'T0779', 'work': 'T0779', 'hy': [{'book': 17, 'mode': 'book'}],
+     'jdz': {'book': 17, 'section': 0, 'chapters': range(2047, 2057), 'auto': False,
+             'anchors': [(2048, '第一覺悟'), (2049, '第二覺知'), (2050, '第三覺知'), (2051, '第四覺知'),
+                         (2052, '第五覺悟'), (2053, '第六覺知'), (2054, '第七覺悟'), (2055, '第八覺知'),
+                         (2056, '如此八事')]}},
     {'id': 'T0293-40', 'work': 'T0293', 'juans': [40], 'title': '大方廣佛華嚴經・普賢行願品（卷四十）',
-     'hy': [{'book': 19, 'mode': 'book'}]},
+     'hy': [{'book': 19, 'mode': 'book'}],
+     'jdz': {'book': 19, 'section': 0, 'chapters': range(9841, 9852), 'auto': False,
+             'anchors': [(9842, '善男子言禮敬諸佛者'), (9843, '復次善男子言稱讚如來者'), (9844, '復次善男子言廣修供養者'),
+                         (9845, '復次善男子言懺除業障者'), (9846, '復次善男子言隨喜功德者'), (9847, '復次善男子言請轉法輪者'),
+                         (9848, '復次善男子言請佛住世者'), (9849, '復次善男子言常隨佛學者'), (9850, '復次善男子言恒順眾生者'),
+                         (9851, '復次善男子言普皆迴向者'), (None, '是為菩薩摩訶薩十種大願具足圓滿')]}},
     {'id': 'T0310-98', 'work': 'T0310', 'juans': [98], 'title': '大寶積經・妙慧童女會（卷九十八）',
-     'stop_at': '恒河上優婆夷會', 'hy': [{'book': 13, 'mode': 'book'}]},
+     'stop_at': '恒河上優婆夷會', 'hy': [{'book': 13, 'mode': 'book'}],
+     'jdz': {'book': 13, 'section': 0, 'chapters': range(2068, 2081)}},
 ]
 
 
@@ -233,6 +252,8 @@ def norm(s):
 def block_html(kind, h):
     if kind == 'lg':
         return h
+    if kind == 'lgr':
+        return f'<div class="lg">{h}</div>'
     if kind == 'h':
         return f'<h3 class="head">{h}</h3>'
     if kind in ('byline', 'juan'):
@@ -649,6 +670,142 @@ def duizhao(sec, parts, fixes=()):
             'jiang': jiang, 'units': units}
 
 
+def lg_rows(blocks):
+    """偈頌整塊無法從中間切開：拆成一行一塊（輸出時再合併）。"""
+    out = []
+    for kind, h in blocks:
+        rows = re.findall(r'<div class="lg-row">.*?</div>', h) if kind == 'lg' else []
+        if rows and norm(strip_tags(''.join(rows))) == norm(strip_tags(h)):
+            out += [('lgr', r) for r in rows]
+        else:
+            out.append((kind, h))
+    return out
+
+
+def join_lg(h):
+    return h.replace('</div></div><div class="lg"><div class="lg-row">', '</div><div class="lg-row">')
+
+
+def quote_pos(t, grams, n=4):
+    """講話段落 t（只含漢字）若大部分是引用經文，回傳 [(經文位置, 吻合字數)]。"""
+    if len(t) < 8:
+        return []
+    votes = Counter()
+    for i in range(len(t) - n + 1):
+        for pos in grams.get(t[i:i + n], ()):
+            votes[pos - i] += 1
+    total = len(t) - n + 1
+    return [(max(o, 0), c) for o, c in votes.most_common(3) if c >= 0.6 * total]
+
+
+def jiang_duizhao(sec, cfg):
+    """講話不附譯文的經：原文依講話引用經文的地方切段，每段後面接星雲大師對這段的講解。"""
+    blocks = lg_rows(sec['blocks'])
+    cb = ''.join(norm(strip_tags(h)) for _, h in blocks)
+    grams, grams3 = {}, {}
+    for i in range(len(cb) - 2):
+        grams3.setdefault(cb[i:i + 3], []).append(i)
+        if i < len(cb) - 3:
+            grams.setdefault(cb[i:i + 4], []).append(i)
+    tree, bname = hy_tree(cfg['book'])
+    names = {}
+
+    def walk(ns):
+        for x in ns:
+            names[x['no']] = clean(x['name'])
+            walk(x.get('children', []))
+    walk(tree)
+    chapters, flat = [], []  # flat：(章序, 段序, 只含漢字的文字)
+    for no in cfg['chapters']:
+        ps = hy_paras(hy_content(no))
+        chapters.append({'no': no, 'label': names.get(no, ''), 'n': len(ps)})
+        for i, p in enumerate(ps):
+            flat.append((len(chapters) - 1, i, norm(strip_tags(re.sub(r'\*\d+', '', p)))))
+    # 候選錨點：(flat 序號, 經文位置, 權重, 是否為純引文)
+    cands = []
+    if cfg.get('auto', True):
+        for k, (_, _, t) in enumerate(flat):
+            # 短句（偈頌一行）用三字比對，容許一兩個異體字
+            for pos, c in (quote_pos(t, grams3, 3) if len(t) < 20 else quote_pos(t, grams)):
+                pure = difflib.SequenceMatcher(None, t, cb[pos:pos + len(t)], autojunk=False).ratio() >= 0.85
+                cands.append((k, pos, c, pure))
+    cut_only = []
+    for no, needle in cfg.get('anchors', []):
+        pos = cb.find(norm(needle))
+        if pos < 0:
+            raise SystemExit(f'{sec["title"]}：經文裡找不到「{needle}」')
+        if no is None:
+            cut_only.append(pos)
+            continue
+        ci = next(i for i, c in enumerate(chapters) if c['no'] == no)
+        k = next(i for i, f in enumerate(flat) if f[0] == ci)
+        cands.append((k, pos, 10 ** 6, False))
+    # 依講話順序、經文位置都遞增，選總吻合字數最大的一組錨點
+    cands.sort(key=lambda x: (x[0], x[1]))
+    best = []
+    for i, (k, pos, w, q) in enumerate(cands):
+        prev = max((j for j in range(i) if cands[j][0] < k and cands[j][1] <= pos),
+                   key=lambda j: best[j][0], default=None)
+        best.append((w + (best[prev][0] if prev is not None else 0), prev))
+    chain, i = [], max(range(len(cands)), key=lambda j: best[j][0]) if cands else None
+    while i is not None:
+        chain.append(cands[i])
+        i = best[i][1]
+    chain.reverse()
+    # 切點：錨點位置與只切不配講解的位置
+    cuts = sorted({pos for _, pos, _, _ in chain if pos > 0} | set(p for p in cut_only if p > 0))
+    pieces = cut_blocks(blocks, cuts)
+    starts = [0] + cuts
+    units = [{'html': join_lg(h), 'h': []} for h in pieces]
+
+    def unit_at(pos):
+        return max(i for i, s in enumerate(starts) if s <= pos)
+
+    # 每段講解屬於它之前最近的錨點；第一個錨點之前的講解（前言）歸第一段
+    owner = [None] * len(flat)
+    skip = set()
+    for n, (k, pos, _, q) in enumerate(chain):
+        end = chain[n + 1][0] if n + 1 < len(chain) else len(flat)
+        nxt = unit_at(chain[n + 1][1]) if n + 1 < len(chain) else None
+        for x in range(0 if n == 0 else k, end):
+            owner[x] = unit_at(pos) if x >= k or flat[x][0] == flat[k][0] else 0
+            # 新的一章開頭、還沒引經文前的段落（如小標題），歸下一段
+            if nxt is not None and x > k and flat[x][0] != flat[k][0] and flat[x][0] == flat[end][0]:
+                owner[x] = nxt
+        if q:
+            skip.add(k)
+    if not chain:
+        owner = [0] * len(flat)
+    for x, (ci, pi, _) in enumerate(flat):
+        if owner[x] is None or x in skip:
+            continue
+        h = units[owner[x]]['h']
+        if h and h[-1][0] == ci and h[-1][2] == pi:
+            h[-1][2] = pi + 1
+        else:
+            h.append([ci, pi, pi + 1])
+    # 原文切不開的空段，講解併入下一段
+    k = 0
+    while k < len(units):
+        if not units[k]['html'] and len(units) > 1:
+            nxt = units[k + 1] if k + 1 < len(units) else units[k - 1]
+            nxt['h'] = sorted(units[k]['h'] + nxt['h'])
+            units.pop(k)
+            continue
+        k += 1
+    # 沒有講解的原文併入下一段，講解放在整段之後
+    k = 0
+    while k < len(units) - 1:
+        if not units[k]['h']:
+            units[k + 1]['html'] = join_lg(units[k]['html'] + units[k + 1]['html'])
+            units.pop(k)
+            continue
+        k += 1
+    if norm(strip_tags(''.join(u['html'] for u in units))) != cb:
+        raise SystemExit(f'{sec["title"]}：切段後的原文和 CBETA 不一致，停止轉檔')
+    return {'kind': 'jiang', 'book': cfg['book'], 'label': clean_book(bname), 'chapters': chapters, 'units': units}
+
+
 # ---------- 主程式 ----------
 def build(cfg):
     work = cfg['work']
@@ -726,6 +883,12 @@ def build(cfg):
                 dz = duizhao(s, parts, DZ_FIXES.get(cfg['id'], {}).get(s['title'], []))
                 if dz:
                     s['duizhao'] = dz
+
+    if cfg.get('jdz'):
+        rule = cfg['jdz']
+        sec = sections[rule['section']] if isinstance(rule['section'], int) else \
+            next(x for x in sections if x['title'] == rule['section'])
+        sec['duizhao'] = jiang_duizhao(sec, rule)
 
     out = {
         'id': cfg['id'], 'work': work, 'juans': juans, 'title': title,
