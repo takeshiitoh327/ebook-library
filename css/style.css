@@ -217,3 +217,35 @@ a { color: var(--accent); }
 }
 [data-reader-font="oldsong"] .prose { font-family: "KingHwa_OldSong", "Noto Serif TC", "Songti TC", "PMingLiU", serif; font-feature-settings: "ss05"; } /* ss05：標點置中（台灣排版習慣） */
 .font-note { display: block; margin-top: 6px; opacity: .7; font-size: .8rem; }
+
+/* ---------- 佛經原典（CBETA） ---------- */
+.work-list { display: grid; gap: 10px; }
+.work-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.work-card .work-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 16px; color: var(--text); text-decoration: none; }
+.work-card .work-main:hover { background: var(--bg); }
+.work-card .work-main .muted { font-size: .85rem; }
+.work-card .pct { color: var(--accent); font-size: .85rem; margin-left: auto; }
+.work-hy { padding: 8px 16px 12px; font-size: .88rem; color: var(--muted); border-top: 1px dashed var(--border); }
+.work-hy a { color: var(--accent); }
+
+.cbeta-prose .crumb { font-size: .8em; opacity: .6; margin: 0 0 .3em; text-align: left; }
+.cbeta-prose h3.head { font-size: 1.05em; margin: 1.6em 0 .6em; }
+.cbeta-prose .juan { text-align: center; font-weight: 600; text-indent: 0; }
+.cbeta-prose .byline { text-align: right; opacity: .75; text-indent: 0; }
+.cbeta-prose .note { font-size: .78em; opacity: .7; }
+.cbeta-prose .lg { margin: .8em 0 .8em 2em; }
+.cbeta-prose .lg-row { display: flex; flex-wrap: wrap; gap: 0 1.5em; text-indent: 0; }
+.cbeta-prose .lg-cell { white-space: nowrap; }
+
+.hy-box, .xref {
+  max-width: 42em; margin: 1.5em auto; padding: 12px 16px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  font-family: system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; font-size: .95rem;
+}
+.hy-box h3 { margin: 0 0 8px; font-size: 1rem; }
+.hy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.hy-label { margin-right: 4px; opacity: .8; }
+.xref { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.xref[hidden] { display: none; }
+.cbeta-notice { line-height: 1.6; max-width: 42em; margin: 1em auto 2em; }

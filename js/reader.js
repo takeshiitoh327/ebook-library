@@ -28,6 +28,12 @@
       book = { id: 'hy-' + hyNo, hyNo, title: '星雲大師全集', format: 'hy', file: '' };
       $('backLink').href = 'hsingyun.html';
       $('backLink').title = '回星雲大師全集';
+    } else if (params.get('src') === 'cbeta') {
+      const work = params.get('work');
+      if (!/^[A-Z]{1,2}\d{3,4}[A-Za-z]?(-\d+)?$/.test(work || '')) throw new Error('經號不正確');
+      book = { id: 'cb-' + work, cbWork: work, title: '佛經原典', format: 'cbeta', file: '' };
+      $('backLink').href = 'cbeta.html';
+      $('backLink').title = '回佛經原典';
     }
     if (!book) {
     const books = await Library.load();
@@ -55,6 +61,12 @@
   };
   $('settingsBtn').onclick = () => togglePanel($('settingsPanel'), $('tocPanel'));
   viewer.addEventListener('click', () => { $('tocPanel').hidden = true; $('settingsPanel').hidden = true; });
+
+  function dropParam(name) {
+    const u = new URL(location.href);
+    u.searchParams.delete(name);
+    history.replaceState(null, '', u);
+  }
 
   function setPercent(p) {
     $('percent').textContent = `${Math.round(p)}%`;
@@ -137,6 +149,7 @@
   applySettings();
   try {
     if (book.format === 'hy') await openHsingyun();
+    else if (book.format === 'cbeta') await openCbeta();
     else if (book.format === 'epub') await openEpub();
     else if (book.format === 'pdf') await openPdf();
     else await openText();
@@ -235,9 +248,11 @@
           <h2>${escapeHtml(HY.cleanName(c.cpchapter_name))}</h2>
           <div>${HY.sanitize(c.cpchapter_contents)}</div>
         </article>
+        <div class="xref" id="xref" hidden></div>
         <p class="chapter-pos"></p>
         <p class="source-note">內容來源：<a href="${escapeHtml(src)}" target="_blank" rel="noopener">星雲大師全集</a>・著作權為佛光山所有</p>`;
       rendered = true;
+      showSutraLink(no);
       updateNav();
       requestAnimationFrame(() => {
         scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * scrollRatio);
@@ -245,11 +260,31 @@
       });
     }
 
+    // 這本講話有對應的 CBETA 原典時，附上「對照原典」連結
+    let cbIndex;
+    async function showSutraLink(no) {
+      try {
+        cbIndex ??= fetch('cbeta/index.json').then(r => (r.ok ? r.json() : { hy: {} }));
+        const entries = (await cbIndex).hy?.[book.hyNo] || [];
+        const box = $('xref');
+        if (!box || currentNo !== no || !entries.length) return;
+        box.innerHTML = '<span>對照 CBETA 原典：</span>' + entries.map(e => {
+          const sec = e.chapters?.[no] ?? e.section;
+          const url = `reader.html?src=cbeta&work=${encodeURIComponent(e.work)}` + (sec != null ? `&sec=${sec}` : '');
+          return `<a class="btn small" href="${url}">📜 ${escapeHtml(e.title)}</a>`;
+        }).join(' ');
+        box.hidden = false;
+      } catch { /* 沒有對照資料就不顯示 */ }
+    }
+
     engine.prev = () => { const i = indexOf(currentNo); if (i > 0) show(chapters[i - 1].no); };
     engine.next = () => { const i = indexOf(currentNo); if (i >= 0 && i < chapters.length - 1) show(chapters[i + 1].no); };
 
-    // 有上次紀錄就先顯示該章，目錄在背景載入
-    if (saved.chapter) show(saved.chapter, saved.scroll || 0);
+    // 從原典連過來（&chapter=）就開該章；否則有上次紀錄就先顯示該章，目錄在背景載入
+    const want = Number(params.get('chapter')) || null;
+    if (want) dropParam('chapter'); // 重新整理時回到自己讀到的地方
+    if (want) show(want, want === saved.chapter ? saved.scroll || 0 : 0);
+    else if (saved.chapter) show(saved.chapter, saved.scroll || 0);
     else viewer.innerHTML = '<p class="muted loading">第一次開啟這本書，正在載入目錄…</p>';
 
     try {
@@ -264,6 +299,92 @@
     chapters = HY.flatten(tree);
     if (!chapters.length) throw new Error('這本書沒有可閱讀的章節');
     if (currentNo) { updateNav(); save(); } else show(chapters[0].no);
+  }
+
+  // ===== 佛經原典（CBETA，已事先轉好存在 cbeta/）=====
+  async function openCbeta() {
+    const res = await fetch(`cbeta/${encodeURIComponent(book.cbWork)}.json`);
+    if (!res.ok) throw new Error(res.status === 404 ? '找不到這部經典' : `HTTP ${res.status}`);
+    const data = await res.json();
+    const sections = data.sections;
+    book.title = data.title;
+    $('bookTitle').textContent = data.title;
+    document.title = `${data.title} — 佛經原典`;
+
+    viewer.classList.add('text-viewer');
+    $('pager').hidden = false;
+    let current = 0;
+    let rendered = false;
+    const hyUrl = l => `reader.html?src=hy&book=${encodeURIComponent(l.book)}` +
+      (l.chapter ? `&chapter=${encodeURIComponent(l.chapter)}` : '');
+
+    function hyBox(sec) {
+      const own = sec.hy || [];
+      const ownBooks = new Set(own.map(l => l.book));
+      const rest = data.hy.filter(l => !ownBooks.has(l.book));
+      const rows = own.map(l => `<div class="hy-row">
+          <span class="hy-label">${escapeHtml(l.label)}</span>
+          ${(l.parts?.length ? l.parts : [{ ...l, label: '看講話' }]).map(p =>
+            `<a class="btn small primary" href="${hyUrl(p)}">${escapeHtml(p.label)}</a>`).join('')}
+        </div>`);
+      if (rest.length) rows.push(`<div class="hy-row"><span class="hy-label">整本講話</span>${rest.map(l =>
+        `<a class="btn small" href="${hyUrl(l)}">${escapeHtml(l.label)}</a>`).join('')}</div>`);
+      return rows.length ? `<aside class="hy-box"><h3>🪷 星雲大師講解</h3>${rows.join('')}</aside>` : '';
+    }
+
+    function show(i, scrollRatio = 0) {
+      current = Math.max(0, Math.min(sections.length - 1, i));
+      const sec = sections[current];
+      viewer.innerHTML = `<article class="prose cbeta-prose">
+          ${current === 0 ? `<p class="crumb">${escapeHtml(data.title)}・${escapeHtml(data.byline)}</p>` : ''}
+          <h2>${escapeHtml(sec.heading || sec.title)}</h2>
+          ${current === 0 && data.note ? `<p class="muted small">${escapeHtml(data.note)}</p>` : ''}
+          ${sec.html}
+        </article>
+        ${hyBox(sec)}
+        <p class="chapter-pos">${current + 1} / ${sections.length}</p>
+        <div class="source-note cbeta-notice">
+          ${data.notice.map(l => `<div>${escapeHtml(l)}</div>`).join('')}
+          <div>經文來源：<a href="${escapeHtml(data.source)}" target="_blank" rel="noopener">CBETA Online</a>・
+            <a href="https://www.cbeta.org/copyright" target="_blank" rel="noopener">CBETA 版權宣告</a>（本頁略去校勘註）</div>
+        </div>`;
+      rendered = true;
+      $('prevBtn').disabled = current === 0;
+      $('nextBtn').disabled = current === sections.length - 1;
+      document.querySelectorAll('#toc a').forEach(a => a.classList.toggle('current', Number(a.dataset.index) === current));
+      requestAnimationFrame(() => {
+        scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * scrollRatio);
+        save();
+      });
+    }
+
+    function save() {
+      if (!rendered) return;
+      const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+      const ratio = Math.min(1, scrollY / max);
+      const percent = ((current + ratio) / sections.length) * 100;
+      setPercent(percent);
+      Library.saveProgress(book.id, { chapter: current, chapterName: sections[current].title, scroll: ratio, percent });
+    }
+    let st;
+    addEventListener('scroll', () => { clearTimeout(st); st = setTimeout(save, 300); });
+
+    // 目錄：level 2 的標題（如附錄底下各篇）縮排在上一個 level 1 底下
+    const items = [];
+    sections.forEach((s, i) => {
+      const item = { label: (s.hy ? '🪷 ' : '') + s.title, index: i, subitems: [] };
+      if (s.level > 1 && items.length) items[items.length - 1].subitems.push(item);
+      else items.push(item);
+    });
+    buildToc(items, item => show(item.index));
+    $('toc').querySelectorAll('a').forEach((a, n) => { a.dataset.index = n; });
+
+    engine.prev = () => current > 0 && show(current - 1);
+    engine.next = () => current < sections.length - 1 && show(current + 1);
+    const want = params.get('sec');
+    if (want != null) dropParam('sec');
+    if (want != null && /^\d+$/.test(want)) show(Number(want), Number(want) === saved.chapter ? saved.scroll || 0 : 0);
+    else show(saved.chapter || 0, saved.scroll || 0);
   }
 
   // ===== 文字（TXT / Markdown）=====

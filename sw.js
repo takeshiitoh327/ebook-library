@@ -1,13 +1,14 @@
 // Service Worker：讓書庫可安裝成 App，並快取頁面與讀過的書
 // 修改網站檔案後，把版本號加一，讓使用者取得新版
-const VERSION = 'v4';
+const VERSION = 'v5';
 const SHELL = `ebl-shell-${VERSION}`;
 const BOOKS = 'ebl-books'; // 讀過的書檔、封面、函式庫與字型，跨版本保留
 const NETWORK_TIMEOUT = 4000; // 網路太慢時改用快取（毫秒）
 
 const SHELL_FILES = [
-  './', 'index.html', 'hsingyun.html', 'reader.html', 'manifest.webmanifest', 'books.json',
+  './', 'index.html', 'hsingyun.html', 'cbeta.html', 'reader.html', 'manifest.webmanifest', 'books.json',
   'css/style.css', 'css/fonts.css', 'js/common.js', 'js/app.js', 'js/reader.js', 'js/hy-api.js', 'js/hsingyun.js',
+  'js/cbeta.js', 'cbeta/index.json',
   'icons/icon-192.png', 'icons/favicon-32.png',
 ];
 
@@ -36,6 +37,8 @@ self.addEventListener('fetch', e => {
   const path = url.pathname.slice(new URL(self.registration.scope).pathname.length);
   if (/^(books|covers|vendor|fonts)\//.test(path)) {
     e.respondWith(cacheFirst(req, BOOKS));   // 大檔案：讀過一次就存著
+  } else if (/^cbeta\/(?!index\.json)/.test(path)) {
+    e.respondWith(networkFirst(req, BOOKS)); // 讀過的經文：有網路拿最新版，離線也能讀
   } else {
     e.respondWith(networkFirst(req, SHELL)); // 頁面、樣式、程式、書目：永遠先拿最新版
   }
