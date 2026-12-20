@@ -13,6 +13,9 @@ const Store = {
   },
 };
 
+// 電子紙模式：所有頁面都套用黑白高對比、無動畫的樣式
+if (Store.get('readerSettings', {}).eink) document.documentElement.classList.add('eink');
+
 const Library = {
   async load() {
     const res = await fetch('books.json', { cache: 'no-cache' });

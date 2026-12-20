@@ -54,12 +54,17 @@
       </select>
       <small class="font-note" id="fontNote"></small>
     </label>
+    <label class="check-row">
+      <input type="checkbox" id="einkMode"> 電子紙模式
+      <small class="font-note">黑白高對比、沒有動畫；點畫面左右兩側翻頁，讀到章末再點右側就到下一章</small>
+    </label>
   </aside>
 
   <main id="viewer" class="viewer"></main>
 
   <nav class="reader-nav" id="pager" hidden>
     <button class="btn" id="prevBtn">‹ 上一頁</button>
+    <span class="page-no" id="pageNo"></span>
     <button class="btn" id="nextBtn">下一頁 ›</button>
   </nav>
 

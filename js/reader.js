@@ -102,6 +102,9 @@
     document.body.style.setProperty('--reader-font-size', settings.fontSize + 'px');
     document.body.style.setProperty('--reader-line-height', settings.lineHeight);
     document.body.dataset.readerFont = settings.fontFamily;
+    document.documentElement.classList.toggle('eink', !!settings.eink);
+    $('einkMode').checked = !!settings.eink;
+    updatePageNo();
     $('fontSizeLabel').textContent = settings.fontSize;
     $('lineHeight').value = settings.lineHeight;
     $('fontFamily').value = settings.fontFamily;
@@ -136,11 +139,55 @@
   });
   $('lineHeight').oninput = e => { settings.lineHeight = Number(e.target.value); applySettings(); };
   $('fontFamily').onchange = e => { settings.fontFamily = e.target.value; applySettings(); };
+  $('einkMode').onchange = e => { settings.eink = e.target.checked; applySettings(); };
+
+  // ---------- 電子紙模式：一次翻一個畫面，不用捲動 ----------
+  const scrollBook = !['epub', 'pdf'].includes(book.format);
+  function pageStep() {
+    const top = document.querySelector('.reader-bar').offsetHeight;
+    const bottom = $('pager').hidden ? 0 : $('pager').offsetHeight;
+    const line = settings.fontSize * settings.lineHeight;
+    return Math.max(100, innerHeight - top - bottom - line); // 留一行重疊，接得上前一頁
+  }
+  const maxScroll = () => document.documentElement.scrollHeight - innerHeight;
+  function pageNext() {
+    if (scrollY >= maxScroll() - 4) engine.next();
+    else scrollTo({ top: Math.min(maxScroll(), scrollY + pageStep()), behavior: 'instant' });
+  }
+  function pagePrev() {
+    if (scrollY > 4) scrollTo({ top: Math.max(0, scrollY - pageStep()), behavior: 'instant' });
+  }
+  function updatePageNo() {
+    const el = $('pageNo');
+    if (!settings.eink || !scrollBook) { el.textContent = ''; return; }
+    const step = pageStep();
+    const total = Math.max(1, Math.ceil(maxScroll() / step - 0.01) + 1);
+    const at = scrollY >= maxScroll() - 4 ? total : Math.min(total, Math.floor(scrollY / step + 0.01) + 1);
+    el.textContent = `${at} / ${total}`;
+  }
+  addEventListener('scroll', updatePageNo, { passive: true });
+  addEventListener('resize', updatePageNo);
+  new ResizeObserver(updatePageNo).observe(viewer);
+  viewer.addEventListener('click', e => {
+    if (!settings.eink) return;
+    if (!$('tocPanel').hidden || !$('settingsPanel').hidden) return;
+    if (e.target.closest('a, button, input, select, textarea, summary, label')) return;
+    if (String(getSelection())) return;
+    const x = e.clientX / innerWidth;
+    if (x < 1 / 3) scrollBook ? pagePrev() : engine.prev();
+    else if (x > 2 / 3) scrollBook ? pageNext() : engine.next();
+  });
 
   $('prevBtn').onclick = () => engine.prev();
   $('nextBtn').onclick = () => engine.next();
   document.addEventListener('keydown', e => {
     if (e.target.matches('input, select, textarea')) return;
+    if (settings.eink && scrollBook) {
+      // 閱讀器的翻頁鍵通常送出 PageDown／PageUp
+      const k = { PageDown: 1, ArrowDown: 1, ArrowRight: 1, ' ': 1, PageUp: -1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (k) { e.preventDefault(); k > 0 ? pageNext() : pagePrev(); }
+      return;
+    }
     if (e.key === 'ArrowLeft' || e.key === 'PageUp') engine.prev();
     if (e.key === 'ArrowRight' || e.key === 'PageDown') engine.next();
   });
@@ -739,11 +786,12 @@
       light: { body: { color: '#222', background: '#fff' } },
       sepia: { body: { color: '#5b4636', background: '#f4ecd8' } },
       dark: { body: { color: '#ddd', background: '#1b1b1d' }, a: { color: '#8ab4f8' } },
+      eink: { body: { color: '#000', background: '#fff' }, a: { color: '#000' } },
     };
     for (const [name, css] of Object.entries(themes)) rendition.themes.register(name, css);
 
     engine.applySettings = () => {
-      rendition.themes.select(settings.theme);
+      rendition.themes.select(settings.eink ? 'eink' : settings.theme);
       rendition.themes.fontSize(settings.fontSize + 'px');
       rendition.themes.override('line-height', String(settings.lineHeight));
       rendition.themes.override('font-family', FONT_STACKS[settings.fontFamily] || FONT_STACKS.sans);
@@ -754,6 +802,15 @@
     rendition.hooks.content.register(contents => contents.addStylesheet(fontsCss));
     engine.prev = () => rendition.prev();
     engine.next = () => rendition.next();
+    // 電子紙模式：EPUB 內容在 iframe 裡，點左右兩側也能翻頁
+    rendition.on('click', e => {
+      if (!settings.eink || e.target.closest?.('a') || String(e.view.getSelection())) return;
+      const frame = e.view.frameElement?.getBoundingClientRect();
+      const box = viewer.getBoundingClientRect();
+      const x = ((frame ? frame.left : 0) + e.clientX - box.left) / box.width;
+      if (x < 1 / 3) rendition.prev();
+      else if (x > 2 / 3) rendition.next();
+    });
     rendition.on('keyup', e => {
       if (e.key === 'ArrowLeft') rendition.prev();
       if (e.key === 'ArrowRight') rendition.next();
