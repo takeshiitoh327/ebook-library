@@ -372,15 +372,99 @@
       show(Number(a.dataset.sec));
     });
 
+    // ---- 原文、註釋、譯文逐段對照（講話內容閱讀時才從星雲大師全集讀取）----
+    const DZ_PARTS = { notes: '註釋', yi: '譯文', jiang: '講解' };
+    settings.dzHide ??= {};
+    const decode = (() => { const t = document.createElement('textarea'); return h => { t.innerHTML = h; return t.value; }; })();
+    const plain = h => decode(h.replace(/<[^>]+>/g, '')).trim();
+    // 分段方式必須和 tools/fetch_cbeta.py 的 hy_paras() 一致
+    const hyParas = h => (h || '').split(/(?:<br\s*\/?>\s*){2,}/).filter(p => plain(p));
+
+    function dzBar() {
+      return `<div class="dz-bar" role="group" aria-label="對照內容">
+        <span>星雲大師講解：</span>${Object.entries(DZ_PARTS).map(([k, label]) =>
+          `<button class="btn small dz-toggle${settings.dzHide[k] ? '' : ' on'}" data-dz="${k}" aria-pressed="${!settings.dzHide[k]}">${label}</button>`).join('')}
+      </div>`;
+    }
+    function dzClasses() {
+      return Object.keys(DZ_PARTS).filter(k => settings.dzHide[k]).map(k => ` hide-${k}`).join('');
+    }
+    viewer.addEventListener('click', e => {
+      const b = e.target.closest('[data-dz]');
+      if (!b) return;
+      settings.dzHide[b.dataset.dz] = !settings.dzHide[b.dataset.dz];
+      Store.set('readerSettings', settings);
+      b.classList.toggle('on', !settings.dzHide[b.dataset.dz]);
+      b.setAttribute('aria-pressed', String(!settings.dzHide[b.dataset.dz]));
+      viewer.querySelector('.cbeta-prose')?.classList.toggle('hide-' + b.dataset.dz, !!settings.dzHide[b.dataset.dz]);
+    });
+
+    function dzBody(dz) {
+      return dz.units.map((u, k) => `<div class="dz-unit">
+          <div class="dz-text">${u.html}</div>
+          <div class="dz-ex" data-unit="${k}"></div>
+        </div>`).join('') + '<div class="dz-jiang"></div>';
+    }
+
+    async function fillDuizhao(dz, idx) {
+      const status = viewer.querySelector('.dz-status');
+      let jing, yi;
+      try {
+        [jing, yi] = await Promise.all([HY.content(dz.jing), HY.content(dz.yi)]);
+      } catch (err) {
+        if (status) status.textContent = `講解載入失敗：${err.message}`;
+        return;
+      }
+      if (current !== idx) return;
+      const jps = hyParas(jing.cpchapter_contents), yps = hyParas(yi.cpchapter_contents);
+      if (jps.length !== dz.jn || yps.length !== dz.tn) {
+        if (status) status.textContent = '全集網站的內容有更新，暫時無法逐段對照，請用下方按鈕閱讀講話。';
+        return;
+      }
+      // 註釋：「註釋」之後以 *數字 開頭的段落
+      const notes = {};
+      const noteStart = jps.findIndex(p => plain(p) === '註釋');
+      if (noteStart >= 0) {
+        for (const p of jps.slice(noteStart + 1)) {
+          const m = plain(p).match(/^\*(\d+)/);
+          if (m) notes[m[1]] = HY.sanitize(p).replace(/^\s*\*\d+/, '');
+        }
+      }
+      viewer.querySelectorAll('.dz-ex').forEach(box => {
+        const u = dz.units[Number(box.dataset.unit)];
+        const marks = [...new Set(jps.slice(u.j[0], u.j[1]).join('').match(/\*(\d+)/g) || [])].map(m => m.slice(1));
+        const noteHtml = marks.filter(n => notes[n]).map(n => `<li>${notes[n]}</li>`).join('');
+        const yiHtml = yps.slice(u.t[0], u.t[1]).map(p => `<p>${HY.sanitize(p)}</p>`).join('');
+        box.innerHTML = (noteHtml ? `<div class="dz-notes"><h4>註釋</h4><ul>${noteHtml}</ul></div>` : '') +
+          (yiHtml ? `<div class="dz-yi"><h4>譯文</h4>${yiHtml}</div>` : '');
+      });
+      if (status) status.remove();
+      // 問題講解／講話：整章放在這一品的最後
+      const jiangBox = viewer.querySelector('.dz-jiang');
+      for (const part of dz.jiang) {
+        try {
+          const c = await HY.content(part.chapter);
+          if (current !== idx) return;
+          jiangBox.insertAdjacentHTML('beforeend', `<section class="dz-jiang-part">
+            <h3>${escapeHtml(part.label)}</h3><div>${HY.sanitize(c.cpchapter_contents)}</div></section>`);
+        } catch (err) {
+          jiangBox.insertAdjacentHTML('beforeend', `<p class="error">${escapeHtml(part.label)}載入失敗：${escapeHtml(err.message)}</p>`);
+        }
+      }
+    }
+
     function show(i, scrollRatio = 0) {
       current = Math.max(0, Math.min(sections.length - 1, i));
       const sec = sections[current];
-      viewer.innerHTML = `<article class="prose cbeta-prose">
+      const dz = sec.duizhao;
+      viewer.innerHTML = `<article class="prose cbeta-prose${dz ? dzClasses() : ''}">
           ${current === 0 ? `<p class="crumb">${escapeHtml(data.title)}・${escapeHtml(data.byline)}</p>` : ''}
           <h2>${escapeHtml(sec.heading || sec.title)}</h2>
           ${current === 0 && data.note ? `<p class="muted small">${escapeHtml(data.note)}</p>` : ''}
-          ${/目錄|目次/.test(sec.title) ? listToc(sec) : sec.html}
+          ${dz ? dzBar() + '<p class="dz-status muted small">正在載入星雲大師的註釋與譯文…</p>' : ''}
+          ${/目錄|目次/.test(sec.title) ? listToc(sec) : dz ? dzBody(dz) : sec.html}
         </article>
+        ${dz ? '<p class="source-note">註釋、譯文、講解：星雲大師《' + escapeHtml(sec.hy?.[0]?.label?.split('・')[0] || '講話') + '》・著作權為佛光山所有。譯文為自動逐段對應，偶有前後差一段。</p>' : ''}
         ${hyBox(sec)}
         <p class="chapter-pos">${current + 1} / ${sections.length}</p>
         <div class="source-note cbeta-notice">
@@ -388,14 +472,21 @@
           <div>經文來源：<a href="${escapeHtml(data.source)}" target="_blank" rel="noopener">CBETA Online</a>・
             <a href="https://www.cbeta.org/copyright" target="_blank" rel="noopener">CBETA 版權宣告</a>（本頁略去校勘註）</div>
         </div>`;
-      rendered = true;
+      rendered = false;
       $('prevBtn').disabled = current === 0;
       $('nextBtn').disabled = current === sections.length - 1;
       document.querySelectorAll('#toc a').forEach(a => a.classList.toggle('current', Number(a.dataset.index) === current));
-      requestAnimationFrame(() => {
+      const idx = current;
+      const restore = () => requestAnimationFrame(() => {
+        if (current !== idx) return;
+        rendered = true;
         scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * scrollRatio);
         save();
       });
+      if (!dz) { restore(); return; }
+      scrollTo(0, 0);
+      // 講解載入後版面會變長，等載入完（最多 8 秒）再回到上次的位置
+      Promise.race([fillDuizhao(dz, idx), new Promise(r => setTimeout(r, 8000))]).finally(restore);
     }
 
     function save() {
